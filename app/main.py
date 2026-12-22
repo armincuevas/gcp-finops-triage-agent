@@ -25,9 +25,66 @@ templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
 POLL_INTERVAL_SECONDS = int(os.getenv("APPROVAL_POLL_SECONDS", "10"))
 
+# Tracks incidents currently being processed by background agent tasks for live UI polling
+active_incidents: set[str] = set()
+
 
 class DecisionRequest(BaseModel):
     decision: Literal["APPROVE", "REJECT", "FORCE_TIMEOUT"]
+
+
+async def _run_triage_task(incident_id: str, project_id: str, decoded_alert: dict[str, Any]) -> str:
+    """Executes FinOps Supervisor triage and tracks active state for live UI updates."""
+    active_incidents.add(incident_id)
+    try:
+        memory.add_trace_event(
+            incident_id,
+            "finops_supervisor",
+            "thought",
+            "Alert received from Pub/Sub",
+            (
+                f"Starting triage for {project_id} "
+                f"(spend=${decoded_alert['costAmount']:.2f} vs budget=${decoded_alert['budgetAmount']:.2f})."
+            ),
+        )
+        return await run_finops_triage(
+            incident_id=incident_id,
+            project_id=project_id,
+            decoded_alert=decoded_alert,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.error(f"Triage error for {incident_id}: {exc}")
+        memory.add_trace_event(incident_id, "finops_supervisor", "final", "Triage Error", str(exc))
+        raise
+    finally:
+        active_incidents.discard(incident_id)
+
+
+async def _resume_incident_task(
+    incident_id: str, project_id: str, proposed_action: str, approval_status: str
+) -> str:
+    """Resumes an approved/auto-approved incident and tracks active state for live UI updates."""
+    active_incidents.add(incident_id)
+    try:
+        memory.add_trace_event(
+            incident_id,
+            "policy_hitl_gatekeeper",
+            "transfer",
+            f"Approval granted ({approval_status})",
+            f"Handing off to Remediation Executor for: {proposed_action}",
+        )
+        return await resume_approved_incident(
+            incident_id=incident_id,
+            project_id=project_id,
+            proposed_action=proposed_action,
+            approval_status=approval_status,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.error(f"Resume error for {incident_id}: {exc}")
+        memory.add_trace_event(incident_id, "remediation_executor", "final", "Execution Error", str(exc))
+        raise
+    finally:
+        active_incidents.discard(incident_id)
 
 
 async def _process_expired_approvals() -> None:
@@ -35,6 +92,8 @@ async def _process_expired_approvals() -> None:
     expired = memory.get_expired_pending_approvals()
     for inc in expired:
         incident_id = inc["incident_id"]
+        if incident_id in active_incidents:
+            continue
         project_id = inc["project_id"]
         proposed_action = inc["proposed_action"]
 
@@ -45,7 +104,7 @@ async def _process_expired_approvals() -> None:
             {"project_id": project_id, "deadline_utc": inc["approval_deadline_utc"]},
         )
         memory.set_approval_status(incident_id, "AUTO_APPROVED")
-        summary = await resume_approved_incident(
+        summary = await _resume_incident_task(
             incident_id=incident_id,
             project_id=project_id,
             proposed_action=proposed_action,
@@ -87,7 +146,9 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="GCP FinOps Billing Alert Triage Agent", lifespan=lifespan)
 
 
-async def _ingest_pubsub_message(envelope: GCPPubSubMessage) -> dict[str, Any]:
+async def _ingest_pubsub_message(
+    envelope: GCPPubSubMessage, run_in_background: bool = False
+) -> dict[str, Any]:
     """Shared ingestion path for both real GCP Pub/Sub pushes and simulated alerts."""
     with traced_operation("webhook.ingest_pubsub", {"message_id": envelope.messageId}):
         if memory.is_duplicate_message(envelope.messageId):
@@ -109,11 +170,17 @@ async def _ingest_pubsub_message(envelope: GCPPubSubMessage) -> dict[str, Any]:
             approval_status="NOT_REQUIRED",
         )
 
-        summary = await run_finops_triage(
-            incident_id=incident_id,
-            project_id=project_id,
-            decoded_alert=decoded.model_dump(),
-        )
+        decoded_dict = decoded.model_dump()
+        if run_in_background:
+            active_incidents.add(incident_id)
+            asyncio.create_task(_run_triage_task(incident_id, project_id, decoded_dict))
+            return {
+                "status": "running",
+                "incident_id": incident_id,
+                "project_id": project_id,
+            }
+
+        summary = await _run_triage_task(incident_id, project_id, decoded_dict)
         return {
             "status": "triaged",
             "incident_id": incident_id,
@@ -130,6 +197,7 @@ async def dashboard(request: Request):
         context={"scenarios": list(PRESET_SCENARIOS.keys())},
     )
 
+
 @app.get("/healthz")
 async def healthz() -> dict[str, str]:
     return {"status": "ok", "time_utc": datetime.now(timezone.utc).isoformat()}
@@ -141,7 +209,9 @@ async def get_state() -> dict[str, Any]:
         "incidents": memory.list_incidents(limit=30),
         "learned_rules": memory.get_learned_rules(),
         "scenarios": list(PRESET_SCENARIOS.keys()),
+        "active_incidents": list(active_incidents),
     }
+
 
 @app.get("/api/incidents/{incident_id}/trace")
 async def get_incident_trace(incident_id: str) -> dict[str, Any]:
@@ -151,6 +221,7 @@ async def get_incident_trace(incident_id: str) -> dict[str, Any]:
     return {
         "incident": incident,
         "events": memory.get_trace_events(incident_id),
+        "is_running": incident_id in active_incidents,
     }
 
 
@@ -160,20 +231,22 @@ async def pubsub_push(request: Request) -> dict[str, Any]:
     body = await request.json()
     raw_msg = body.get("message", body)
     envelope = GCPPubSubMessage.model_validate(raw_msg)
-    return await _ingest_pubsub_message(envelope)
+    return await _ingest_pubsub_message(envelope, run_in_background=False)
 
 
 @app.post("/api/simulate/{scenario_key}")
-async def simulate_alert(scenario_key: str) -> dict[str, Any]:
+async def simulate_alert(scenario_key: str, background: bool = False) -> dict[str, Any]:
     if scenario_key not in PRESET_SCENARIOS:
         raise HTTPException(status_code=400, detail=f"Unknown scenario: {scenario_key}")
     raw_envelope = build_preset_alert(scenario_key)
     envelope = GCPPubSubMessage.model_validate(raw_envelope)
-    return await _ingest_pubsub_message(envelope)
+    return await _ingest_pubsub_message(envelope, run_in_background=background)
 
 
 @app.post("/api/incidents/{incident_id}/decision")
-async def handle_decision(incident_id: str, req: DecisionRequest) -> dict[str, Any]:
+async def handle_decision(
+    incident_id: str, req: DecisionRequest, background: bool = False
+) -> dict[str, Any]:
     incident = memory.get_incident(incident_id)
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
@@ -185,16 +258,39 @@ async def handle_decision(incident_id: str, req: DecisionRequest) -> dict[str, A
 
     if req.decision == "REJECT":
         memory.set_approval_status(incident_id, "REJECTED")
+        memory.add_trace_event(
+            incident_id,
+            "policy_hitl_gatekeeper",
+            "final",
+            "Human Rejected Action",
+            f"Operator rejected '{incident['proposed_action']}'. Saving guardrail to shared memory.",
+        )
         memory.add_learned_rule(
             scope_key=incident["project_id"],
-            rule_text=f"Human rejected '{incident['proposed_action']}' on {incident['project_id']}; prefer safer action next time.",
+            rule_text=(
+                f"Human rejected '{incident['proposed_action']}' on {incident['project_id']}; "
+                "prefer safer action next time."
+            ),
             source_incident_id=incident_id,
         )
         return {"status": "REJECTED", "incident_id": incident_id}
 
     new_status = "APPROVED" if req.decision == "APPROVE" else "AUTO_APPROVED"
     memory.set_approval_status(incident_id, new_status)
-    summary = await resume_approved_incident(
+
+    if background:
+        active_incidents.add(incident_id)
+        asyncio.create_task(
+            _resume_incident_task(
+                incident_id=incident_id,
+                project_id=incident["project_id"],
+                proposed_action=incident["proposed_action"],
+                approval_status=new_status,
+            )
+        )
+        return {"status": new_status, "incident_id": incident_id, "running": True}
+
+    summary = await _resume_incident_task(
         incident_id=incident_id,
         project_id=incident["project_id"],
         proposed_action=incident["proposed_action"],

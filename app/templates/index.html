@@ -3,120 +3,278 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GCP FinOps Triage Agent</title>
+  <title>Armand's FinOps Triage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
-  <div class="max-w-7xl mx-auto px-6 py-8 space-y-8">
+  <style>
+    :root {
+      --stone-bg: #FAF8F4;
+      --slab-white: #FFFFFF;
+      --stone-tint: #F3EFE7;
+      --stone-line: #D8D0C1;
+      --ink: #24201C;
+      --ink-muted: #5C554C;
+      --terracotta: #C4492D;
+      --brass: #B8862D;
+      --brass-soft: #FBF4E4;
+      --verdigris: #1F7A65;
+      --verdigris-soft: #EAF5F1;
+    }
 
-    <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight text-white">GCP FinOps Billing Alert Triage Agent</h1>
-        <p class="text-sm text-slate-400">Supervisor + HITL Auto-Approve Deadlines + Closed-Loop Shared Memory</p>
+    body {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      background-color: var(--stone-bg);
+      color: var(--ink);
+      /* Subtle architectural drafting grid */
+      background-image:
+        linear-gradient(to right, rgba(36, 32, 28, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(36, 32, 28, 0.035) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Lighter brutalist concrete slab */
+    .brutal-slab {
+      background-color: var(--slab-white);
+      border: 1.5px solid var(--ink);
+      box-shadow: 3px 3px 0px rgba(36, 32, 28, 0.85);
+      position: relative;
+    }
+
+    .brutal-slab-soft {
+      background-color: var(--slab-white);
+      border: 1.5px solid var(--ink);
+      box-shadow: 2px 2px 0px rgba(36, 32, 28, 0.75);
+    }
+
+    /* Crisp tactile mechanical button */
+    .brutal-btn {
+      border: 1.5px solid var(--ink);
+      box-shadow: 2px 2px 0px rgba(36, 32, 28, 0.85);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.12s ease;
+    }
+    .brutal-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0px rgba(36, 32, 28, 0.85);
+    }
+    .brutal-btn:active {
+      transform: translate(1.5px, 1.5px);
+      box-shadow: 0.5px 0.5px 0px rgba(36, 32, 28, 0.85);
+    }
+
+    /* Subtle brass corner rivets */
+    .riveted::before,
+    .riveted::after {
+      content: "";
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background: #DFB766;
+      border: 1px solid var(--ink);
+      top: 8px;
+      pointer-events: none;
+    }
+    .riveted::before { left: 8px; }
+    .riveted::after { right: 8px; }
+
+    /* Sunlit Mitla stepped-fret architectural frieze */
+    .mitla-frieze {
+      height: 14px;
+      background-color: #F3EFE7;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='14' viewBox='0 0 48 14'%3E%3Cpath d='M0 12h6V7h6V2h12v10h6V7h6V2h12v2H38v5h-6v5H22V4h-8v5H8v5H0z' fill='%23B8862D' fill-opacity='0.65'/%3E%3Cpath d='M16 12h4V9h-4zM40 12h4V9h-4z' fill='%23C4492D' fill-opacity='0.75'/%3E%3C/svg%3E");
+      background-repeat: repeat-x;
+      border-bottom: 1.5px solid var(--ink);
+    }
+
+    @keyframes slow-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .gear-spinning {
+      animation: slow-spin 5s linear infinite;
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: var(--stone-tint); }
+    ::-webkit-scrollbar-thumb { background: #B5AA99; border: 1px solid var(--ink); }
+    ::-webkit-scrollbar-thumb:hover { background: var(--terracotta); }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Sunlit Mitla Architectural Frieze -->
+  <div class="mitla-frieze w-full"></div>
+
+  <!-- Light Monolithic Header -->
+  <header class="bg-white/95 backdrop-blur border-b-[1.5px] border-[#24201C] sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <!-- Refined Brass Astrolabe / Gear Emblem -->
+        <div class="w-10 h-10 bg-[#FBF4E4] border-[1.5px] border-[#24201C] flex items-center justify-center shadow-[2px_2px_0px_#C4492D]">
+          <svg id="header-gear" class="w-6 h-6 text-[#B8862D]" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="16" cy="16" r="4.5" fill="#C4492D" stroke="#24201C" stroke-width="1.5"/>
+            <circle cx="16" cy="16" r="9.5" stroke="#24201C" stroke-dasharray="3 2" stroke-width="1.5"/>
+            <path stroke="#B8862D" d="M16 1.5v4M16 26.5v4M1.5 16h4M26.5 16h4M5.7 5.7l2.8 2.8M23.5 23.5l2.8 2.8M26.3 5.7l-2.8 2.8M8.5 23.5l-2.8 2.8"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-[#24201C]">Armand's FinOps Triage</h1>
+            <span class="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 bg-[#FBF4E4] text-[#8F6315] border border-[#24201C]">
+              Autonomous Agent
+            </span>
+          </div>
+          <p class="font-mono text-[11px] text-[#5C554C]">
+            Supervisor Multi-Agent • Outage-Risk HITL Deadlines • Closed-Loop Shared Memory
+          </p>
+        </div>
       </div>
+
       <div class="flex items-center gap-3">
-        <span id="status-pill" class="text-xs px-3 py-1 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-700">Live Sync</span>
-        <button onclick="resetEnv()" class="text-xs px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
-          Reset Mock GCP
+        <span id="status-pill" class="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase px-3 py-1.5 bg-[#EAF5F1] text-[#175E4E] border-[1.5px] border-[#24201C]">
+          <span class="w-2 h-2 rounded-full bg-[#1F7A65]"></span>
+          Live Sync
+        </span>
+        <button onclick="resetEnv()" class="brutal-btn font-mono text-xs font-semibold uppercase px-3.5 py-1.5 bg-[#FAF8F4] hover:bg-[#FBF4E4] text-[#24201C]">
+          Reset Sandbox
         </button>
       </div>
     </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
 
     <!-- Alert Simulator Bar -->
-    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-sky-400">Simulate GCP Pub/Sub Budget Alert</h2>
-        <span id="sim-status" class="text-xs text-slate-400"></span>
+    <section class="brutal-slab riveted p-5 pt-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 border-b border-[#D8D0C1] pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 bg-[#C4492D] border border-[#24201C]"></span>
+          <h2 class="text-xs font-bold uppercase tracking-widest text-[#24201C]">
+            01 // Simulate Billing Alert
+          </h2>
+        </div>
+        <span id="sim-status" class="font-mono text-xs text-[#5C554C]">Ready</span>
       </div>
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2.5">
         {% for s in scenarios %}
-        <button onclick="simulate('{{ s }}')" class="px-3.5 py-2 rounded-lg text-sm font-medium bg-sky-600/20 hover:bg-sky-600/40 text-sky-200 border border-sky-500/40 transition">
-          ▶ {{ s }}
+        <button onclick="simulate('{{ s }}')" class="brutal-btn font-mono text-xs font-semibold px-3.5 py-2 bg-[#FAF8F4] hover:bg-[#FBF4E4] text-[#24201C] flex items-center gap-2">
+          <span class="text-[#C4492D]">▶</span> {{ s }}
         </button>
         {% endfor %}
       </div>
     </section>
 
     <!-- Dynamic Agent Flow Diagram -->
-    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <section class="brutal-slab riveted p-5 pt-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8D0C1] pb-3">
         <div>
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-indigo-400">
-            Live Agent Execution Flow
-          </h2>
-          <p id="flow-subtitle" class="text-xs text-slate-400">
-            Click any incident below (or run a simulation) to inspect agent logic.
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-block w-2.5 h-2.5 bg-[#B8862D] border border-[#24201C]"></span>
+            <h2 class="text-xs font-bold uppercase tracking-widest text-[#24201C]">
+              02 // Live Agent Execution Flow
+            </h2>
+            <span id="live-run-indicator" class="hidden inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase px-2.5 py-0.5 bg-[#FDF0EC] text-[#C4492D] border border-[#C4492D]">
+              <span class="relative flex h-2 w-2">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#C4492D] opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-[#C4492D]"></span>
+              </span>
+              Running Live
+            </span>
+          </div>
+          <p id="flow-subtitle" class="font-mono text-xs text-[#5C554C] mt-1">
+            Click any incident below (or run a simulation) to inspect agent routing and reasoning.
           </p>
         </div>
-        <span id="flow-incident-badge" class="text-xs font-mono px-2.5 py-1 rounded bg-slate-800 text-slate-300">
+        <span id="flow-incident-badge" class="font-mono text-xs font-semibold px-3 py-1 bg-[#F3EFE7] text-[#24201C] border border-[#24201C]">
           No incident selected
         </span>
       </div>
 
-      <!-- 5-Node Dynamic Pipeline -->
+      <!-- 5-Node Visual Pipeline -->
       <div id="flow-nodes" class="grid grid-cols-1 md:grid-cols-5 gap-3"></div>
 
       <!-- Human-Readable Step-by-Step Logic Feed -->
-      <div class="bg-slate-950 border border-slate-800 rounded-lg p-4">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+      <div class="bg-[#FAF8F4] border-[1.5px] border-[#24201C] p-4">
+        <div class="flex items-center justify-between mb-3 border-b border-[#D8D0C1] pb-2">
+          <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-[#24201C]">
             Human-Readable Agent Logic &amp; Output
           </h3>
-          <span id="flow-step-count" class="text-[11px] text-slate-500"></span>
+          <span id="flow-step-count" class="font-mono text-[11px] text-[#5C554C]"></span>
         </div>
-        <div id="flow-timeline" class="space-y-2.5 text-xs text-slate-300 max-h-80 overflow-y-auto pr-1">
-          <p class="text-slate-500">Waiting for an alert simulation...</p>
+        <div id="flow-timeline" class="space-y-2.5 text-xs text-[#24201C] max-h-80 overflow-y-auto pr-1">
+          <p class="font-mono text-[#5C554C]">Waiting for an alert simulation...</p>
         </div>
       </div>
     </section>
 
     <!-- Pending HITL Approvals -->
-    <section class="bg-slate-900 border border-amber-500/30 rounded-xl p-5">
-      <h2 class="text-sm font-semibold uppercase tracking-wider text-amber-400 mb-3">
-        Pending Human Approvals (Auto-Approve on Timeout)
-      </h2>
-      <div id="pending-container" class="space-y-3 text-sm text-slate-400">No pending approvals.</div>
+    <section class="brutal-slab riveted p-5 pt-6 bg-[#FFFDF8]">
+      <div class="flex items-center justify-between gap-2 mb-3.5 border-b border-[#E7D8B9] pb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 bg-[#D49B35] border border-[#24201C]"></span>
+          <h2 class="text-xs font-bold uppercase tracking-widest text-[#24201C]">
+            03 // Pending Human Approvals (Auto-Approve on Timeout)
+          </h2>
+        </div>
+        <span class="font-mono text-[11px] font-semibold uppercase text-[#8F6315]">Outage-Risk Guardrail</span>
+      </div>
+      <div id="pending-container" class="space-y-3 text-sm text-[#5C554C]">No pending approvals.</div>
     </section>
 
-    <!-- Main Grid: Incident History + Learned Rules -->
+    <!-- Main Grid: Incident History + Shared Memory -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5 overflow-x-auto">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Recent Billing Incidents &amp; Evaluations</h2>
-          <span class="text-[11px] text-slate-500">Click a row to inspect its flow</span>
+      <section class="lg:col-span-2 brutal-slab p-5 overflow-x-auto">
+        <div class="flex items-center justify-between mb-3.5 border-b border-[#D8D0C1] pb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-widest text-[#24201C]">
+            04 // Recent Billing Incidents &amp; Evaluations
+          </h2>
+          <span class="font-mono text-[11px] text-[#5C554C]">Click a row to inspect</span>
         </div>
-        <table class="w-full text-left text-xs">
-          <thead class="text-slate-400 border-b border-slate-800">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead class="font-mono uppercase text-[11px] bg-[#F3EFE7] text-[#24201C] border-y-[1.5px] border-[#24201C]">
             <tr>
-              <th class="py-2 pr-3">Incident / Project</th>
-              <th class="py-2 pr-3">Spend vs Budget</th>
-              <th class="py-2 pr-3">Risk</th>
-              <th class="py-2 pr-3">Status</th>
-              <th class="py-2 pr-3">Impact</th>
-              <th class="py-2">$ Saved</th>
+              <th class="py-2.5 px-3">Incident / Project</th>
+              <th class="py-2.5 px-3">Spend vs Budget</th>
+              <th class="py-2.5 px-3">Risk</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-3">Impact</th>
+              <th class="py-2.5 px-3">$ Saved</th>
             </tr>
           </thead>
-          <tbody id="incidents-body" class="divide-y divide-slate-800/80"></tbody>
+          <tbody id="incidents-body" class="divide-y divide-[#E5DFD3]"></tbody>
         </table>
       </section>
 
-      <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-purple-400 mb-3">Shared Memory: Learned Rules</h2>
-        <div id="rules-container" class="space-y-2.5 text-xs text-slate-300">No learned rules yet.</div>
+      <section class="brutal-slab p-5">
+        <div class="flex items-center justify-between mb-3.5 border-b border-[#D8D0C1] pb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-widest text-[#24201C]">
+            05 // Shared Memory: Learned Rules
+          </h2>
+          <span class="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 bg-[#EAF5F1] text-[#175E4E] border border-[#24201C]">SQLite</span>
+        </div>
+        <div id="rules-container" class="space-y-2.5 text-xs text-[#24201C]">No learned rules yet.</div>
       </section>
     </div>
 
-  </div>
+  </main>
 
   <script>
     let latestIncidents = [];
+    let activeIncidentIds = new Set();
     let selectedIncidentId = null;
+    let fastPollTimer = null;
+    let lastTraceCount = 0;
 
     const AGENT_PIPELINE = [
-      { id: "finops_supervisor", label: "FinOps Supervisor", role: "Routes alerts & filters noise" },
+      { id: "finops_supervisor", label: "Supervisor", role: "Routes alerts & filters noise" },
       { id: "root_cause_investigator", label: "Investigator", role: "Checks spend & memory rules" },
-      { id: "policy_hitl_gatekeeper", label: "HITL Gatekeeper", role: "Scores outage risk & deadlines" },
+      { id: "policy_hitl_gatekeeper", label: "Gatekeeper", role: "Scores outage risk & deadlines" },
       { id: "remediation_executor", label: "Executor", role: "Stops VMs / throttles quotas" },
       { id: "followup_evaluator", label: "Evaluator", role: "Scores Impact, $ Saved & learns" },
     ];
@@ -129,15 +287,22 @@
         .replace(/"/g, "&quot;");
     }
 
-    function badge(text, color) {
-      return `<span class="px-2 py-0.5 rounded font-medium ${color}">${escapeHtml(text)}</span>`;
+    function badge(text, classes) {
+      return `<span class="inline-flex items-center font-mono text-[10px] font-semibold uppercase px-2 py-0.5 border border-[#24201C] ${classes}">${escapeHtml(text)}</span>`;
     }
 
     function riskColor(risk) {
-      if (risk === "CRITICAL") return "bg-red-900/70 text-red-200";
-      if (risk === "HIGH") return "bg-orange-900/70 text-orange-200";
-      if (risk === "MEDIUM") return "bg-amber-900/70 text-amber-200";
-      return "bg-emerald-900/60 text-emerald-200";
+      if (risk === "CRITICAL") return "bg-[#FDF0EC] text-[#B3391E]";
+      if (risk === "HIGH") return "bg-[#FBF4E4] text-[#8F6315]";
+      if (risk === "MEDIUM") return "bg-[#FBF4E4] text-[#8F6315]";
+      return "bg-[#EAF5F1] text-[#175E4E]";
+    }
+
+    function statusColor(status) {
+      if (status === "PENDING") return "bg-[#FBF4E4] text-[#8F6315]";
+      if (status === "APPROVED" || status === "AUTO_APPROVED") return "bg-[#EAF5F1] text-[#175E4E]";
+      if (status === "REJECTED") return "bg-[#FDF0EC] text-[#B3391E]";
+      return "bg-[#F3EFE7] text-[#3A352F]";
     }
 
     function formatCountdown(deadlineIso) {
@@ -150,29 +315,45 @@
       return `${mins}:${secs}`;
     }
 
+    function setFastPolling(enabled) {
+      const gear = document.getElementById("header-gear");
+      if (enabled) {
+        gear.classList.add("gear-spinning");
+        if (!fastPollTimer) {
+          fastPollTimer = setInterval(refreshState, 750);
+        }
+      } else {
+        gear.classList.remove("gear-spinning");
+        if (fastPollTimer) {
+          clearInterval(fastPollTimer);
+          fastPollTimer = null;
+        }
+      }
+    }
+
     function renderPending() {
       const pending = latestIncidents.filter(i => i.approval_status === "PENDING");
       const el = document.getElementById("pending-container");
       if (!pending.length) {
-        el.innerHTML = `<p class="text-slate-500">No actions currently awaiting approval.</p>`;
+        el.innerHTML = `<p class="font-mono text-xs text-[#5C554C]">No actions currently awaiting human approval.</p>`;
         return;
       }
       el.innerHTML = pending.map(i => `
-        <div class="p-4 rounded-lg bg-slate-950 border border-amber-500/40 flex flex-wrap items-center justify-between gap-4">
+        <div class="brutal-slab-soft p-4 bg-[#FAF8F4] flex flex-wrap items-center justify-between gap-4">
           <div class="space-y-1 cursor-pointer" onclick="selectIncident('${escapeHtml(i.incident_id)}')">
-            <div class="flex items-center gap-2">
-              <span class="font-mono text-amber-300 font-semibold">${escapeHtml(i.incident_id)}</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-xs font-bold text-[#C4492D]">${escapeHtml(i.incident_id)}</span>
               ${badge(i.outage_risk, riskColor(i.outage_risk))}
-              <span class="text-slate-300 font-medium">${escapeHtml(i.project_id)}</span>
+              <span class="font-mono text-xs font-semibold text-[#24201C]">${escapeHtml(i.project_id)}</span>
             </div>
-            <p class="text-slate-300"><strong>Root Cause:</strong> ${escapeHtml(i.root_cause || "Investigated")}</p>
-            <p class="text-slate-200"><strong>Proposed Action:</strong> ${escapeHtml(i.proposed_action || "Pending")}</p>
-            <p class="text-xs text-amber-300 font-mono">⏱ Auto-approves in: ${formatCountdown(i.approval_deadline_utc)}</p>
+            <p class="text-xs text-[#5C554C]"><strong class="text-[#24201C]">Root Cause:</strong> ${escapeHtml(i.root_cause || "Investigated")}</p>
+            <p class="text-xs text-[#24201C]"><strong>Proposed Action:</strong> ${escapeHtml(i.proposed_action || "Pending")}</p>
+            <p class="font-mono text-xs font-semibold text-[#C4492D]">⏱ Auto-approves in: ${formatCountdown(i.approval_deadline_utc)}</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="decide('${escapeHtml(i.incident_id)}', 'APPROVE')" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium">Approve</button>
-            <button onclick="decide('${escapeHtml(i.incident_id)}', 'REJECT')" class="px-3 py-1.5 rounded bg-rose-700 hover:bg-rose-600 text-white font-medium">Reject</button>
-            <button onclick="decide('${escapeHtml(i.incident_id)}', 'FORCE_TIMEOUT')" class="px-3 py-1.5 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40 text-xs">Fast-Forward Timeout</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="decide('${escapeHtml(i.incident_id)}', 'APPROVE')" class="brutal-btn font-mono text-xs font-semibold uppercase px-3.5 py-1.5 bg-[#1F7A65] hover:bg-[#175E4E] text-white">Approve</button>
+            <button onclick="decide('${escapeHtml(i.incident_id)}', 'REJECT')" class="brutal-btn font-mono text-xs font-semibold uppercase px-3.5 py-1.5 bg-[#C4492D] hover:bg-[#A63A21] text-white">Reject</button>
+            <button onclick="decide('${escapeHtml(i.incident_id)}', 'FORCE_TIMEOUT')" class="brutal-btn font-mono text-xs font-semibold uppercase px-3 py-1.5 bg-[#FBF4E4] hover:bg-[#F3E2BE] text-[#24201C]">Fast-Forward Timeout</button>
           </div>
         </div>
       `).join("");
@@ -184,37 +365,53 @@
 
       const res = await fetch(`/api/incidents/${incidentId}/trace`);
       if (!res.ok) return;
-      const { incident, events } = await res.json();
+      const { incident, events, is_running } = await res.json();
+
+      const liveIndicator = document.getElementById("live-run-indicator");
+      if (is_running) {
+        liveIndicator.classList.remove("hidden");
+      } else {
+        liveIndicator.classList.add("hidden");
+      }
 
       document.getElementById("flow-incident-badge").textContent =
         `${incident.incident_id} • ${incident.project_id}`;
       document.getElementById("flow-subtitle").textContent =
         `Status: ${incident.approval_status} | Risk: ${incident.outage_risk || "NONE"} | Spend: $${Number(incident.cost_amount).toFixed(0)} / $${Number(incident.budget_amount).toFixed(0)}`;
       document.getElementById("flow-step-count").textContent =
-        `${events.length} trace step${events.length === 1 ? "" : "s"}`;
+        `${events.length} step${events.length === 1 ? "" : "s"}`;
 
       const activeAgents = new Set(events.map(e => e.agent_name));
+      const latestAgentName = events.length ? events[events.length - 1].agent_name : null;
 
       document.getElementById("flow-nodes").innerHTML = AGENT_PIPELINE.map((node, idx) => {
         const invoked = activeAgents.has(node.id);
+        const isCurrent = is_running && latestAgentName === node.id;
         const agentEvents = events.filter(e => e.agent_name === node.id);
         const lastEvent = agentEvents[agentEvents.length - 1];
-        const border = invoked
-          ? "border-indigo-500 bg-indigo-950/40 shadow-sm shadow-indigo-500/20"
-          : "border-slate-800 bg-slate-950/60 opacity-45";
-        const statusBadge = invoked
-          ? `<span class="text-[10px] px-2 py-0.5 rounded bg-indigo-600/30 text-indigo-200">Invoked (${agentEvents.length})</span>`
-          : `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Idle</span>`;
+
+        let cardStyle = "bg-[#FAF8F4] border-[1.5px] border-[#D8D0C1] opacity-70";
+        let statusBadge = `<span class="font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-[#F3EFE7] text-[#5C554C] border border-[#D8D0C1]">Idle</span>`;
+
+        if (isCurrent) {
+          cardStyle = "bg-[#FDF0EC] border-[1.5px] border-[#24201C] shadow-[3px_3px_0px_#C4492D]";
+          statusBadge = `<span class="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-[#C4492D] text-white border border-[#24201C]">
+            <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>Active
+          </span>`;
+        } else if (invoked) {
+          cardStyle = "bg-[#EAF5F1]/60 border-[1.5px] border-[#24201C] shadow-[2px_2px_0px_#1F7A65]";
+          statusBadge = `<span class="font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-[#1F7A65] text-white border border-[#24201C]">✓ ${agentEvents.length}</span>`;
+        }
 
         return `
-          <div class="p-3 rounded-lg border ${border} flex flex-col justify-between gap-2 transition">
+          <div class="p-3.5 ${cardStyle} flex flex-col justify-between gap-2 transition-all">
             <div class="flex items-center justify-between gap-1">
-              <span class="text-xs font-semibold text-white">${idx + 1}. ${node.label}</span>
+              <span class="font-mono text-xs font-bold text-[#24201C]">0${idx + 1}. ${node.label}</span>
               ${statusBadge}
             </div>
-            <p class="text-[11px] text-slate-400">${node.role}</p>
-            <p class="text-[11px] text-indigo-300 truncate" title="${escapeHtml(lastEvent ? lastEvent.title : 'Not invoked')}">
-              ${escapeHtml(lastEvent ? lastEvent.title : "Not invoked")}
+            <p class="text-[11px] text-[#5C554C] leading-snug">${node.role}</p>
+            <p class="font-mono text-[11px] font-semibold ${isCurrent ? 'text-[#C4492D]' : invoked ? 'text-[#175E4E]' : 'text-[#8C8375]'} truncate" title="${escapeHtml(lastEvent ? lastEvent.title : 'Not invoked')}">
+              ${escapeHtml(lastEvent ? lastEvent.title : "Standby")}
             </p>
           </div>
         `;
@@ -222,48 +419,64 @@
 
       const timelineEl = document.getElementById("flow-timeline");
       if (!events.length) {
-        timelineEl.innerHTML = `<p class="text-slate-500">No trace steps recorded for this incident (pre-upgrade or duplicate ping).</p>`;
+        timelineEl.innerHTML = `<p class="font-mono text-[#5C554C]">${is_running ? "Supervisor initializing..." : "No trace steps recorded for this incident."}</p>`;
+        lastTraceCount = 0;
         return;
       }
 
       timelineEl.innerHTML = events.map(e => {
-        const typeStyle =
-          e.step_type === "final" ? "text-emerald-300 border-emerald-500/30" :
-          e.step_type === "transfer" ? "text-sky-300 border-sky-500/30" :
-          e.step_type === "tool_call" ? "text-amber-300 border-amber-500/30" :
-          "text-slate-300 border-slate-800";
+        const badgeStyle =
+          e.step_type === "final" ? "bg-[#EAF5F1] text-[#175E4E]" :
+          e.step_type === "transfer" ? "bg-[#FDF0EC] text-[#B3391E]" :
+          e.step_type === "tool_call" ? "bg-[#FBF4E4] text-[#8F6315]" :
+          "bg-[#F3EFE7] text-[#5C554C]";
+
+        const leftAccent =
+          e.step_type === "final" ? "border-l-[#1F7A65]" :
+          e.step_type === "transfer" ? "border-l-[#C4492D]" :
+          e.step_type === "tool_call" ? "border-l-[#B8862D]" :
+          "border-l-[#8C8375]";
 
         return `
-          <div class="p-3 rounded bg-slate-900 border ${typeStyle}">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="font-mono font-semibold">${escapeHtml(e.agent_name)} → ${escapeHtml(e.title)}</span>
-              <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${escapeHtml(e.step_type)}</span>
+          <div class="p-3 bg-white border border-[#24201C] border-l-[4px] ${leftAccent}">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <span class="font-mono font-semibold text-[#24201C]">${escapeHtml(e.agent_name)} → ${escapeHtml(e.title)}</span>
+              <span class="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 border border-[#24201C] ${badgeStyle}">${escapeHtml(e.step_type)}</span>
             </div>
-            <p class="text-slate-300 whitespace-pre-wrap leading-relaxed">${escapeHtml(e.detail || "")}</p>
+            <p class="text-[#3A352F] whitespace-pre-wrap leading-relaxed">${escapeHtml(e.detail || "")}</p>
           </div>
         `;
       }).join("");
+
+      if (events.length !== lastTraceCount) {
+        timelineEl.scrollTop = timelineEl.scrollHeight;
+        lastTraceCount = events.length;
+      }
     }
 
     function renderIncidentsTable() {
       document.getElementById("incidents-body").innerHTML = latestIncidents.map(i => {
         const isSelected = i.incident_id === selectedIncidentId;
+        const isRunning = activeIncidentIds.has(i.incident_id);
         const rowClass = isSelected
-          ? "bg-indigo-950/50 cursor-pointer"
-          : "hover:bg-slate-800/40 cursor-pointer";
+          ? "bg-[#FBF4E4]/80 cursor-pointer"
+          : "hover:bg-[#FAF8F4] cursor-pointer";
         return `
-          <tr onclick="selectIncident('${escapeHtml(i.incident_id)}')" class="${rowClass}">
-            <td class="py-2.5 pr-3">
-              <div class="font-mono text-sky-300">${escapeHtml(i.incident_id)}</div>
-              <div class="text-slate-400">${escapeHtml(i.project_id)}</div>
+          <tr onclick="selectIncident('${escapeHtml(i.incident_id)}')" class="${rowClass} transition-colors">
+            <td class="py-2.5 px-3">
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono font-semibold text-[#C4492D]">${escapeHtml(i.incident_id)}</span>
+                ${isRunning ? '<span class="w-2 h-2 rounded-full bg-[#C4492D] animate-pulse" title="Running"></span>' : ''}
+              </div>
+              <div class="font-mono text-[11px] text-[#5C554C]">${escapeHtml(i.project_id)}</div>
             </td>
-            <td class="py-2.5 pr-3 font-mono">$${Number(i.cost_amount).toFixed(0)} / $${Number(i.budget_amount).toFixed(0)}</td>
-            <td class="py-2.5 pr-3">${badge(i.outage_risk || "NONE", riskColor(i.outage_risk))}</td>
-            <td class="py-2.5 pr-3 font-mono text-slate-200">${escapeHtml(i.approval_status)}</td>
-            <td class="py-2.5 pr-3 font-semibold ${i.impact_score >= 90 ? 'text-emerald-400' : i.impact_score != null ? 'text-rose-400' : 'text-slate-500'}">
+            <td class="py-2.5 px-3 font-mono font-semibold text-[#24201C]">$${Number(i.cost_amount).toFixed(0)} / $${Number(i.budget_amount).toFixed(0)}</td>
+            <td class="py-2.5 px-3">${badge(i.outage_risk || "NONE", riskColor(i.outage_risk))}</td>
+            <td class="py-2.5 px-3">${badge(isRunning ? "RUNNING" : i.approval_status, isRunning ? "bg-[#FDF0EC] text-[#B3391E]" : statusColor(i.approval_status))}</td>
+            <td class="py-2.5 px-3 font-mono font-semibold ${i.impact_score >= 90 ? 'text-[#175E4E]' : i.impact_score != null ? 'text-[#B3391E]' : 'text-[#8C8375]'}">
               ${i.impact_score != null ? i.impact_score + "/100" : "—"}
             </td>
-            <td class="py-2.5 font-mono text-emerald-300">${i.usd_saved != null ? "$" + Number(i.usd_saved).toFixed(2) : "—"}</td>
+            <td class="py-2.5 px-3 font-mono font-semibold text-[#175E4E]">${i.usd_saved != null ? "$" + Number(i.usd_saved).toFixed(2) : "—"}</td>
           </tr>
         `;
       }).join("");
@@ -274,6 +487,18 @@
       if (!res.ok) return;
       const data = await res.json();
       latestIncidents = data.incidents || [];
+      activeIncidentIds = new Set(data.active_incidents || []);
+
+      setFastPolling(activeIncidentIds.size > 0);
+
+      const pill = document.getElementById("status-pill");
+      if (activeIncidentIds.size > 0) {
+        pill.className = "inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase px-3 py-1.5 bg-[#FDF0EC] text-[#B3391E] border-[1.5px] border-[#24201C]";
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#C4492D] animate-pulse"></span>Streaming (${activeIncidentIds.size})`;
+      } else {
+        pill.className = "inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase px-3 py-1.5 bg-[#EAF5F1] text-[#175E4E] border-[1.5px] border-[#24201C]";
+        pill.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#1F7A65]"></span>Live Sync`;
+      }
 
       renderPending();
       renderIncidentsTable();
@@ -281,12 +506,12 @@
       const rules = data.learned_rules || [];
       document.getElementById("rules-container").innerHTML = rules.length
         ? rules.map(r => `
-            <div class="p-3 rounded-lg bg-slate-950 border border-purple-500/30">
-              <div class="text-[11px] font-mono text-purple-300 mb-1">[${escapeHtml(r.scope_key)}] • ${escapeHtml(r.source_incident_id)}</div>
-              <div class="text-slate-200">${escapeHtml(r.rule_text)}</div>
+            <div class="p-3 bg-[#FAF8F4] border border-[#24201C] border-l-[4px] border-l-[#B8862D]">
+              <div class="font-mono text-[10px] font-semibold uppercase text-[#C4492D] mb-1">[${escapeHtml(r.scope_key)}] • ${escapeHtml(r.source_incident_id)}</div>
+              <div class="text-[#24201C] leading-relaxed">${escapeHtml(r.rule_text)}</div>
             </div>
           `).join("")
-        : `<p class="text-slate-500">Rules will appear here as the Follow-Up Evaluator learns from actions.</p>`;
+        : `<p class="font-mono text-xs text-[#5C554C]">Rules will appear here as the Follow-Up Evaluator learns from outcomes.</p>`;
 
       if (!selectedIncidentId && latestIncidents.length) {
         selectedIncidentId = latestIncidents[0].incident_id;
@@ -298,23 +523,25 @@
 
     async function simulate(scenario) {
       const status = document.getElementById("sim-status");
-      status.textContent = `Simulating ${scenario}... (Supervisor triaging)`;
-      const res = await fetch(`/api/simulate/${scenario}`, { method: "POST" });
+      status.textContent = `Launching ${scenario}...`;
+      const res = await fetch(`/api/simulate/${scenario}?background=true`, { method: "POST" });
       if (!res.ok) {
         const errText = await res.text();
         status.textContent = `Error (${res.status}): ${errText.slice(0, 120)}`;
         return;
       }
       const data = await res.json();
-      status.textContent = `Completed: ${scenario} (${data.incident_id || data.status})`;
       selectedIncidentId = data.incident_id || null;
+      lastTraceCount = 0;
+      status.textContent = `Streaming ${scenario} (${data.incident_id})...`;
+      setFastPolling(true);
       await refreshState();
     }
 
     async function decide(incidentId, decision) {
       const status = document.getElementById("sim-status");
-      status.textContent = `Processing ${decision} for ${incidentId}...`;
-      const res = await fetch(`/api/incidents/${incidentId}/decision`, {
+      status.textContent = `Submitting ${decision} for ${incidentId}...`;
+      const res = await fetch(`/api/incidents/${incidentId}/decision?background=true`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision }),
@@ -324,14 +551,19 @@
         status.textContent = `Error (${res.status}): ${errText.slice(0, 120)}`;
         return;
       }
-      status.textContent = `${incidentId}: ${decision} processed.`;
       selectedIncidentId = incidentId;
+      status.textContent = decision === "REJECT"
+        ? `${incidentId}: Rejected — guardrail saved.`
+        : `${incidentId}: ${decision} — streaming Executor & Evaluator...`;
+      if (decision !== "REJECT") {
+        setFastPolling(true);
+      }
       await refreshState();
     }
 
     async function resetEnv() {
       await fetch("/api/reset", { method: "POST" });
-      document.getElementById("sim-status").textContent = "Mock GCP environment reset.";
+      document.getElementById("sim-status").textContent = "Sandbox reset to baseline.";
     }
 
     refreshState();
