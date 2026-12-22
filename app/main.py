@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+import asyncio
+import os
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Literal
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
+
+from app.agents.supervisor import resume_approved_incident, run_finops_triage
+from app.agents.tools import memory
+from app.mock_gcp import mock_gcp
+from app.observability import log, log_intent, log_outcome, traced_operation
+from app.schemas import GCPPubSubMessage
+from app.simulator_agent import PRESET_SCENARIOS, build_preset_alert
+
+TEMPLATES_DIR = Path(__file__).parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
+
+POLL_INTERVAL_SECONDS = int(os.getenv("APPROVAL_POLL_SECONDS", "10"))
+
+
+class DecisionRequest(BaseModel):
+    decision: Literal["APPROVE", "REJECT", "FORCE_TIMEOUT"]
+
+
+async def _process_expired_approvals() -> None:
+    """Finds PENDING incidents past their deadline, marks AUTO_APPROVED, and resumes execution."""
+    expired = memory.get_expired_pending_approvals()
+    for inc in expired:
+        incident_id = inc["incident_id"]
+        project_id = inc["project_id"]
+        proposed_action = inc["proposed_action"]
+
+        log_intent(
+            "deadline_worker",
+            incident_id,
+            "auto_approve_expired_hitl",
+            {"project_id": project_id, "deadline_utc": inc["approval_deadline_utc"]},
+        )
+        memory.set_approval_status(incident_id, "AUTO_APPROVED")
+        summary = await resume_approved_incident(
+            incident_id=incident_id,
+            project_id=project_id,
+            proposed_action=proposed_action,
+            approval_status="AUTO_APPROVED",
+        )
+        log_outcome(
+            "deadline_worker",
+            incident_id,
+            "auto_approve_expired_hitl",
+            "AUTO_APPROVED",
+            {"summary_preview": summary[:240]},
+        )
+
+
+async def _auto_approve_loop() -> None:
+    """Background worker that enforces HITL auto-approve deadlines."""
+    while True:
+        try:
+            await _process_expired_approvals()
+        except Exception as exc:  # noqa: BLE001
+            log.error(f"Auto-approve worker error: {exc}")
+        await asyncio.sleep(POLL_INTERVAL_SECONDS)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    worker_task = asyncio.create_task(_auto_approve_loop())
+    log.info("Started FinOps HITL auto-approve background worker.")
+    try:
+        yield
+    finally:
+        worker_task.cancel()
+        try:
+            await worker_task
+        except asyncio.CancelledError:
+            pass
+
+
+app = FastAPI(title="GCP FinOps Billing Alert Triage Agent", lifespan=lifespan)
+
+
+async def _ingest_pubsub_message(envelope: GCPPubSubMessage) -> dict[str, Any]:
+    """Shared ingestion path for both real GCP Pub/Sub pushes and simulated alerts."""
+    with traced_operation("webhook.ingest_pubsub", {"message_id": envelope.messageId}):
+        if memory.is_duplicate_message(envelope.messageId):
+            log.info(f"Duplicate Pub/Sub message ignored: {envelope.messageId}")
+            return {"status": "duplicate_ignored", "messageId": envelope.messageId}
+
+        decoded = envelope.decode_budget_data()
+        project_id = envelope.attributes.get("projectId") or decoded.budgetDisplayName.split("-monthly")[0]
+        incident_id = f"inc-{uuid.uuid4().hex[:8]}"
+
+        memory.upsert_incident(
+            incident_id=incident_id,
+            pubsub_message_id=envelope.messageId,
+            project_id=project_id,
+            budget_name=decoded.budgetDisplayName,
+            cost_amount=decoded.costAmount,
+            budget_amount=decoded.budgetAmount,
+            threshold=decoded.alertThresholdExceeded,
+            approval_status="NOT_REQUIRED",
+        )
+
+        summary = await run_finops_triage(
+            incident_id=incident_id,
+            project_id=project_id,
+            decoded_alert=decoded.model_dump(),
+        )
+        return {
+            "status": "triaged",
+            "incident_id": incident_id,
+            "project_id": project_id,
+            "summary": summary,
+        }
+
+
+@app.get("/", response_class=HTMLResponse)
+async def dashboard(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context={"scenarios": list(PRESET_SCENARIOS.keys())},
+    )
+
+@app.get("/healthz")
+async def healthz() -> dict[str, str]:
+    return {"status": "ok", "time_utc": datetime.now(timezone.utc).isoformat()}
+
+
+@app.get("/api/state")
+async def get_state() -> dict[str, Any]:
+    return {
+        "incidents": memory.list_incidents(limit=30),
+        "learned_rules": memory.get_learned_rules(),
+        "scenarios": list(PRESET_SCENARIOS.keys()),
+    }
+
+
+@app.post("/pubsub/push")
+async def pubsub_push(request: Request) -> dict[str, Any]:
+    """Handles standard GCP Pub/Sub push payloads ({'message': {...}}) or raw envelopes."""
+    body = await request.json()
+    raw_msg = body.get("message", body)
+    envelope = GCPPubSubMessage.model_validate(raw_msg)
+    return await _ingest_pubsub_message(envelope)
+
+
+@app.post("/api/simulate/{scenario_key}")
+async def simulate_alert(scenario_key: str) -> dict[str, Any]:
+    if scenario_key not in PRESET_SCENARIOS:
+        raise HTTPException(status_code=400, detail=f"Unknown scenario: {scenario_key}")
+    raw_envelope = build_preset_alert(scenario_key)
+    envelope = GCPPubSubMessage.model_validate(raw_envelope)
+    return await _ingest_pubsub_message(envelope)
+
+
+@app.post("/api/incidents/{incident_id}/decision")
+async def handle_decision(incident_id: str, req: DecisionRequest) -> dict[str, Any]:
+    incident = memory.get_incident(incident_id)
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    if incident["approval_status"] != "PENDING":
+        raise HTTPException(
+            status_code=400,
+            detail=f"Incident is already '{incident['approval_status']}', not PENDING.",
+        )
+
+    if req.decision == "REJECT":
+        memory.set_approval_status(incident_id, "REJECTED")
+        memory.add_learned_rule(
+            scope_key=incident["project_id"],
+            rule_text=f"Human rejected '{incident['proposed_action']}' on {incident['project_id']}; prefer safer action next time.",
+            source_incident_id=incident_id,
+        )
+        return {"status": "REJECTED", "incident_id": incident_id}
+
+    new_status = "APPROVED" if req.decision == "APPROVE" else "AUTO_APPROVED"
+    memory.set_approval_status(incident_id, new_status)
+    summary = await resume_approved_incident(
+        incident_id=incident_id,
+        project_id=incident["project_id"],
+        proposed_action=incident["proposed_action"],
+        approval_status=new_status,
+    )
+    return {"status": new_status, "incident_id": incident_id, "summary": summary}
+
+
+@app.post("/api/reset")
+async def reset_mock_environment() -> dict[str, str]:
+    mock_gcp.reset()
+    return {"status": "reset_complete"}

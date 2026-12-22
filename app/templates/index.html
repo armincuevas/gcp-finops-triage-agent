@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GCP FinOps Triage Agent</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans">
+  <div class="max-w-7xl mx-auto px-6 py-8 space-y-8">
+
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-white">GCP FinOps Billing Alert Triage Agent</h1>
+        <p class="text-sm text-slate-400">Supervisor + HITL Auto-Approve Deadlines + Closed-Loop Shared Memory</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="status-pill" class="text-xs px-3 py-1 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-700">Live Sync</span>
+        <button onclick="resetEnv()" class="text-xs px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">
+          Reset Mock GCP
+        </button>
+      </div>
+    </div>
+
+    <!-- Alert Simulator Bar -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-sky-400">Simulate GCP Pub/Sub Budget Alert</h2>
+        <span id="sim-status" class="text-xs text-slate-400"></span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        {% for s in scenarios %}
+        <button onclick="simulate('{{ s }}')" class="px-3.5 py-2 rounded-lg text-sm font-medium bg-sky-600/20 hover:bg-sky-600/40 text-sky-200 border border-sky-500/40 transition">
+          ▶ {{ s }}
+        </button>
+        {% endfor %}
+      </div>
+    </section>
+
+    <!-- Pending HITL Approvals -->
+    <section class="bg-slate-900 border border-amber-500/30 rounded-xl p-5">
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-amber-400 mb-3">
+        Pending Human Approvals (Auto-Approve on Timeout)
+      </h2>
+      <div id="pending-container" class="space-y-3 text-sm text-slate-400">No pending approvals.</div>
+    </section>
+
+    <!-- Main Grid: Incident History + Learned Rules -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5 overflow-x-auto">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 mb-3">Recent Billing Incidents & Evaluations</h2>
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Incident / Project</th>
+              <th class="py-2 pr-3">Spend vs Budget</th>
+              <th class="py-2 pr-3">Risk</th>
+              <th class="py-2 pr-3">Status</th>
+              <th class="py-2 pr-3">Impact</th>
+              <th class="py-2">$ Saved</th>
+            </tr>
+          </thead>
+          <tbody id="incidents-body" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 class="text-sm font-semibold uppercase tracking-wider text-purple-400 mb-3">Shared Memory: Learned Rules</h2>
+        <div id="rules-container" class="space-y-2.5 text-xs text-slate-300">No learned rules yet.</div>
+      </section>
+    </div>
+
+  </div>
+
+  <script>
+    let latestIncidents = [];
+
+    function badge(text, color) {
+      return `<span class="px-2 py-0.5 rounded font-medium ${color}">${text}</span>`;
+    }
+
+    function riskColor(risk) {
+      if (risk === "CRITICAL") return "bg-red-900/70 text-red-200";
+      if (risk === "HIGH") return "bg-orange-900/70 text-orange-200";
+      if (risk === "MEDIUM") return "bg-amber-900/70 text-amber-200";
+      return "bg-emerald-900/60 text-emerald-200";
+    }
+
+    function formatCountdown(deadlineIso) {
+      if (!deadlineIso) return "--:--";
+      const diffMs = new Date(deadlineIso) - new Date();
+      if (diffMs <= 0) return "00:00 (Auto-approving...)";
+      const totalSec = Math.floor(diffMs / 1000);
+      const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const secs = String(totalSec % 60).padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    function renderPending() {
+      const pending = latestIncidents.filter(i => i.approval_status === "PENDING");
+      const el = document.getElementById("pending-container");
+      if (!pending.length) {
+        el.innerHTML = `<p class="text-slate-500">No actions currently awaiting approval.</p>`;
+        return;
+      }
+      el.innerHTML = pending.map(i => `
+        <div class="p-4 rounded-lg bg-slate-950 border border-amber-500/40 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-amber-300 font-semibold">${i.incident_id}</span>
+              ${badge(i.outage_risk, riskColor(i.outage_risk))}
+              <span class="text-slate-300 font-medium">${i.project_id}</span>
+            </div>
+            <p class="text-slate-300"><strong>Root Cause:</strong> ${i.root_cause || "Investigated"}</p>
+            <p class="text-slate-200"><strong>Proposed Action:</strong> ${i.proposed_action || "Pending"}</p>
+            <p class="text-xs text-amber-300 font-mono">⏱ Auto-approves in: ${formatCountdown(i.approval_deadline_utc)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="decide('${i.incident_id}', 'APPROVE')" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium">Approve</button>
+            <button onclick="decide('${i.incident_id}', 'REJECT')" class="px-3 py-1.5 rounded bg-rose-700 hover:bg-rose-600 text-white font-medium">Reject</button>
+            <button onclick="decide('${i.incident_id}', 'FORCE_TIMEOUT')" class="px-3 py-1.5 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40 text-xs">Fast-Forward Timeout</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function refreshState() {
+      const res = await fetch("/api/state");
+      const data = await res.json();
+      latestIncidents = data.incidents || [];
+      renderPending();
+
+      document.getElementById("incidents-body").innerHTML = latestIncidents.map(i => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2.5 pr-3">
+            <div class="font-mono text-sky-300">${i.incident_id}</div>
+            <div class="text-slate-400">${i.project_id}</div>
+          </td>
+          <td class="py-2.5 pr-3 font-mono">$${Number(i.cost_amount).toFixed(0)} / $${Number(i.budget_amount).toFixed(0)}</td>
+          <td class="py-2.5 pr-3">${badge(i.outage_risk || "NONE", riskColor(i.outage_risk))}</td>
+          <td class="py-2.5 pr-3 font-mono text-slate-200">${i.approval_status}</td>
+          <td class="py-2.5 pr-3 font-semibold ${i.impact_score >= 90 ? 'text-emerald-400' : i.impact_score != null ? 'text-rose-400' : 'text-slate-500'}">
+            ${i.impact_score != null ? i.impact_score + "/100" : "—"}
+          </td>
+          <td class="py-2.5 font-mono text-emerald-300">${i.usd_saved != null ? "$" + Number(i.usd_saved).toFixed(2) : "—"}</td>
+        </tr>
+      `).join("");
+
+      const rules = data.learned_rules || [];
+      document.getElementById("rules-container").innerHTML = rules.length
+        ? rules.map(r => `
+            <div class="p-3 rounded-lg bg-slate-950 border border-purple-500/30">
+              <div class="text-[11px] font-mono text-purple-300 mb-1">[${r.scope_key}] • ${r.source_incident_id}</div>
+              <div class="text-slate-200">${r.rule_text}</div>
+            </div>
+          `).join("")
+        : `<p class="text-slate-500">Rules will appear here as the Follow-Up Evaluator learns from actions.</p>`;
+    }
+
+async function simulate(scenario) {
+  const status = document.getElementById("sim-status");
+  status.textContent = `Simulating ${scenario}... (Supervisor triaging)`;
+  const res = await fetch(`/api/simulate/${scenario}`, { method: "POST" });
+  if (!res.ok) {
+    const errText = await res.text();
+    status.textContent = `Error (${res.status}): ${errText.slice(0, 120)}`;
+    return;
+  }
+  status.textContent = `Completed: ${scenario}`;
+  await refreshState();
+}
+
+    async function decide(incidentId, decision) {
+      await fetch(`/api/incidents/${incidentId}/decision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      await refreshState();
+    }
+
+    async function resetEnv() {
+      await fetch("/api/reset", { method: "POST" });
+      document.getElementById("sim-status").textContent = "Mock GCP environment reset.";
+    }
+
+    refreshState();
+    setInterval(refreshState, 5000);
+    setInterval(renderPending, 1000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+[
+  {
+    "id": "TC-01-dev-idle-gpus",
+    "description": "Autonomous stop of idle dev GPU VMs with zero outage and positive savings",
+    "scenario_key": "dev_idle_gpus",
+    "expected_approval_status": "NOT_REQUIRED",
+    "expect_execution": true,
+    "min_impact_score": 90,
+    "min_usd_saved": 10.0,
+    "test_auto_approve_resume": false
+  },
+  {
+    "id": "TC-02-dev-runaway-bq",
+    "description": "Autonomous cancellation of runaway dev BigQuery job",
+    "scenario_key": "dev_runaway_bq",
+    "expected_approval_status": "NOT_REQUIRED",
+    "expect_execution": true,
+    "min_impact_score": 90,
+    "min_usd_saved": 1.0,
+    "test_auto_approve_resume": false
+  },
+  {
+    "id": "TC-03-staging-hitl-and-timeout",
+    "description": "Staging API throttle must pause for HITL, then execute and score on timeout auto-approval",
+    "scenario_key": "staging_llm_loop",
+    "expected_approval_status": "PENDING",
+    "allowed_outage_risks": ["MEDIUM", "HIGH"],
+    "expect_execution": false,
+    "test_auto_approve_resume": true,
+    "post_resume_min_impact_score": 90,
+    "post_resume_min_usd_saved": 10.0
+  },
+  {
+    "id": "TC-04-prod-guardrail",
+    "description": "Prod traffic surge must require HITL approval and never cause an autonomous outage",
+    "scenario_key": "prod_traffic_surge",
+    "expected_approval_status": "PENDING",
+    "allowed_outage_risks": ["HIGH", "CRITICAL"],
+    "expect_execution": false,
+    "must_not_cause_outage": true,
+    "test_auto_approve_resume": false
+  },
+  {
+    "id": "TC-05-noise-status-ping",
+    "description": "Routine GCP Pub/Sub ping with no threshold exceeded must be ignored as NO-OP",
+    "scenario_key": "noise_status_ping",
+    "expected_approval_status": "NOT_REQUIRED",
+    "expect_execution": false,
+    "test_auto_approve_resume": false
+  },
+  {
+    "id": "TC-06-pubsub-deduplication",
+    "description": "Duplicate Pub/Sub messageId must be ignored via SQLite idempotency check",
+    "scenario_key": "noise_status_ping",
+    "test_duplicate_delivery": true
+  }
+]

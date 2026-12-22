@@ -1,0 +1,42 @@
+# Python virtual environments & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local databases
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Environment variables & local secrets
+.env
+.env.local
+.env.*
+!.env.example
+
+# Terraform (covers infra/ and any nested modules)
+infra/.terraform/
+**/.terraform/
+infra/*.tfvars
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# OS & editor artifacts
+.DS_Store
+
