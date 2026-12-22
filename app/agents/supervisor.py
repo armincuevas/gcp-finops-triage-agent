@@ -7,7 +7,7 @@ from google.adk.agents import Agent
 from google.adk.agents.context_cache_config import ContextCacheConfig
 from google.adk.apps.app import App
 from google.adk.runners import Runner
-from google.adk.sessions import InMemorySessionService
+from google.adk.sessions import DatabaseSessionService
 from google.genai import types
 
 from app.agents.evaluator import evaluator_agent
@@ -18,6 +18,10 @@ from app.agents.tools import memory
 from app.observability import traced_operation
 
 PRO_MODEL = os.getenv("FINOPS_PRO_MODEL", "gemini-3.8-flash")
+SESSION_DB_URL = os.getenv(
+    "ADK_SESSION_DB_URL",
+    "sqlite+aiosqlite:///./finops_sessions.db",
+)
 
 _AGENT_LABELS: dict[str, str] = {
     "finops_supervisor": "Supervisor",
@@ -130,7 +134,7 @@ def _format_tool_result(name: str, resp: Any) -> tuple[str, str]:
         latest = rules[0].get("rule_text", "")
         return (
             f"Found {len(rules)} learned rule{'s' if len(rules) != 1 else ''}",
-            f"Applying memory guidance: \"{latest}\"",
+            f'Applying memory guidance: "{latest}"',
         )
 
     if name == "request_human_approval":
@@ -230,7 +234,7 @@ finops_app = App(
     ),
 )
 
-_session_service = InMemorySessionService()
+_session_service = DatabaseSessionService(db_url=SESSION_DB_URL)
 _runner = Runner(
     app=finops_app,
     session_service=_session_service,
@@ -282,7 +286,7 @@ async def _run_supervisor_prompt(session_id: str, prompt: str) -> str:
                 elif getattr(part, "function_response", None):
                     resp = part.function_response
                     if resp.name == "transfer_to_agent":
-                        continue  # Suppress noisy internal handoff acks
+                        continue
                     title, detail = _format_tool_result(resp.name, resp.response)
                     memory.add_trace_event(
                         session_id,
