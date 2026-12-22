@@ -27,7 +27,6 @@
       font-family: 'Space Grotesk', system-ui, sans-serif;
       background-color: var(--stone-bg);
       color: var(--ink);
-      /* Subtle architectural drafting grid */
       background-image:
         linear-gradient(to right, rgba(36, 32, 28, 0.035) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(36, 32, 28, 0.035) 1px, transparent 1px);
@@ -38,7 +37,6 @@
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     }
 
-    /* Lighter brutalist concrete slab */
     .brutal-slab {
       background-color: var(--slab-white);
       border: 1.5px solid var(--ink);
@@ -52,7 +50,6 @@
       box-shadow: 2px 2px 0px rgba(36, 32, 28, 0.75);
     }
 
-    /* Crisp tactile mechanical button */
     .brutal-btn {
       border: 1.5px solid var(--ink);
       box-shadow: 2px 2px 0px rgba(36, 32, 28, 0.85);
@@ -67,7 +64,6 @@
       box-shadow: 0.5px 0.5px 0px rgba(36, 32, 28, 0.85);
     }
 
-    /* Subtle brass corner rivets */
     .riveted::before,
     .riveted::after {
       content: "";
@@ -83,7 +79,6 @@
     .riveted::before { left: 8px; }
     .riveted::after { right: 8px; }
 
-    /* Sunlit Mitla stepped-fret architectural frieze */
     .mitla-frieze {
       height: 14px;
       background-color: #F3EFE7;
@@ -115,7 +110,6 @@
   <header class="bg-white/95 backdrop-blur border-b-[1.5px] border-[#24201C] sticky top-0 z-20">
     <div class="max-w-7xl mx-auto px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
-        <!-- Refined Brass Astrolabe / Gear Emblem -->
         <div class="w-10 h-10 bg-[#FBF4E4] border-[1.5px] border-[#24201C] flex items-center justify-center shadow-[2px_2px_0px_#C4492D]">
           <svg id="header-gear" class="w-6 h-6 text-[#B8862D]" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="16" cy="16" r="4.5" fill="#C4492D" stroke="#24201C" stroke-width="1.5"/>
@@ -131,7 +125,7 @@
             </span>
           </div>
           <p class="font-mono text-[11px] text-[#5C554C]">
-            Supervisor Multi-Agent • Outage-Risk HITL Deadlines • Closed-Loop Shared Memory
+            Supervisor Coordinator • Outage-Risk HITL Deadlines • Closed-Loop Shared Memory
           </p>
         </div>
       </div>
@@ -150,7 +144,7 @@
 
   <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
 
-    <!-- Alert Simulator Bar -->
+    <!-- 01 // Alert Simulator Bar (Presets + AI Chaos Agent) -->
     <section class="brutal-slab riveted p-5 pt-6">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 border-b border-[#D8D0C1] pb-2.5">
         <div class="flex items-center gap-2">
@@ -161,6 +155,8 @@
         </div>
         <span id="sim-status" class="font-mono text-xs text-[#5C554C]">Ready</span>
       </div>
+
+      <!-- Deterministic Presets -->
       <div class="flex flex-wrap gap-2.5">
         {% for s in scenarios %}
         <button onclick="simulate('{{ s }}')" class="brutal-btn font-mono text-xs font-semibold px-3.5 py-2 bg-[#FAF8F4] hover:bg-[#FBF4E4] text-[#24201C] flex items-center gap-2">
@@ -168,16 +164,33 @@
         </button>
         {% endfor %}
       </div>
+
+      <!-- AI Chaos Simulator Row -->
+      <div class="mt-4 pt-3.5 border-t border-[#D8D0C1] flex flex-wrap items-center gap-2.5">
+        <input
+          id="ai-chaos-prompt"
+          type="text"
+          placeholder="Optional AI scenario (e.g. 'Forecast-only 145% spike in staging') — leave blank for random"
+          class="flex-1 min-w-[260px] font-mono text-xs px-3 py-2 bg-[#FAF8F4] border-[1.5px] border-[#24201C] text-[#24201C] placeholder-[#8C8375] focus:outline-none focus:bg-white"
+        />
+        <button
+          id="ai-chaos-btn"
+          onclick="simulateAI()"
+          class="brutal-btn font-mono text-xs font-semibold uppercase px-4 py-2 bg-[#C4492D] hover:bg-[#A63A21] text-white flex items-center gap-2"
+        >
+          <span>🎲</span> AI Chaos Alert
+        </button>
+      </div>
     </section>
 
-    <!-- Dynamic Agent Flow Diagram -->
+    <!-- 02 // Dynamic Hub-and-Spoke Coordinator Topology & Organic Logic Feed -->
     <section class="brutal-slab riveted p-5 pt-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8D0C1] pb-3">
         <div>
           <div class="flex flex-wrap items-center gap-2.5">
             <span class="inline-block w-2.5 h-2.5 bg-[#B8862D] border border-[#24201C]"></span>
             <h2 class="text-xs font-bold uppercase tracking-widest text-[#24201C]">
-              02 // Live Agent Execution Flow
+              02 // Coordinator Topology &amp; Live Reasoning
             </h2>
             <span id="live-run-indicator" class="hidden inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase px-2.5 py-0.5 bg-[#FDF0EC] text-[#C4492D] border border-[#C4492D]">
               <span class="relative flex h-2 w-2">
@@ -188,7 +201,7 @@
             </span>
           </div>
           <p id="flow-subtitle" class="font-mono text-xs text-[#5C554C] mt-1">
-            Click any incident below (or run a simulation) to inspect agent routing and reasoning.
+            Click any incident below (or run a simulation) to watch the Supervisor dynamically route to specialists.
           </p>
         </div>
         <span id="flow-incident-badge" class="font-mono text-xs font-semibold px-3 py-1 bg-[#F3EFE7] text-[#24201C] border border-[#24201C]">
@@ -196,14 +209,14 @@
         </span>
       </div>
 
-      <!-- 5-Node Visual Pipeline -->
-      <div id="flow-nodes" class="grid grid-cols-1 md:grid-cols-5 gap-3"></div>
+      <!-- Non-Serial Hub-and-Spoke Coordinator Diagram -->
+      <div id="flow-topology" class="space-y-0"></div>
 
-      <!-- Human-Readable Step-by-Step Logic Feed -->
+      <!-- Organic Human-Readable Narrative Feed -->
       <div class="bg-[#FAF8F4] border-[1.5px] border-[#24201C] p-4">
         <div class="flex items-center justify-between mb-3 border-b border-[#D8D0C1] pb-2">
           <h3 class="font-mono text-xs font-semibold uppercase tracking-wider text-[#24201C]">
-            Human-Readable Agent Logic &amp; Output
+            Agent Decision Narrative
           </h3>
           <span id="flow-step-count" class="font-mono text-[11px] text-[#5C554C]"></span>
         </div>
@@ -213,7 +226,7 @@
       </div>
     </section>
 
-    <!-- Pending HITL Approvals -->
+    <!-- 03 // Pending HITL Approvals -->
     <section class="brutal-slab riveted p-5 pt-6 bg-[#FFFDF8]">
       <div class="flex items-center justify-between gap-2 mb-3.5 border-b border-[#E7D8B9] pb-2.5">
         <div class="flex items-center gap-2">
@@ -227,7 +240,7 @@
       <div id="pending-container" class="space-y-3 text-sm text-[#5C554C]">No pending approvals.</div>
     </section>
 
-    <!-- Main Grid: Incident History + Shared Memory -->
+    <!-- 04 & 05 // Incident History + Shared Memory -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <section class="lg:col-span-2 brutal-slab p-5 overflow-x-auto">
         <div class="flex items-center justify-between mb-3.5 border-b border-[#D8D0C1] pb-2.5">
@@ -271,13 +284,27 @@
     let fastPollTimer = null;
     let lastTraceCount = 0;
 
-    const AGENT_PIPELINE = [
-      { id: "finops_supervisor", label: "Supervisor", role: "Routes alerts & filters noise" },
-      { id: "root_cause_investigator", label: "Investigator", role: "Checks spend & memory rules" },
-      { id: "policy_hitl_gatekeeper", label: "Gatekeeper", role: "Scores outage risk & deadlines" },
-      { id: "remediation_executor", label: "Executor", role: "Stops VMs / throttles quotas" },
-      { id: "followup_evaluator", label: "Evaluator", role: "Scores Impact, $ Saved & learns" },
+    const SUPERVISOR_NODE = {
+      id: "finops_supervisor",
+      label: "FinOps Supervisor",
+      tag: "COORDINATOR HUB",
+      role: "Filters noise, reads Shared Memory, and dynamically delegates to specialists",
+    };
+
+    const SPECIALIST_NODES = [
+      { id: "root_cause_investigator", label: "Investigator", role: "Audits live spend, VMs, BigQuery & memory rules" },
+      { id: "policy_hitl_gatekeeper", label: "Gatekeeper", role: "Scores outage risk & manages HITL deadlines" },
+      { id: "remediation_executor", label: "Executor", role: "Stops idle VMs, cancels jobs, throttles quotas" },
+      { id: "followup_evaluator", label: "Evaluator", role: "Scores Impact & $ Saved, updates Shared Memory" },
     ];
+
+    const AGENT_DISPLAY_NAME = {
+      finops_supervisor: "Supervisor",
+      root_cause_investigator: "Investigator",
+      policy_hitl_gatekeeper: "Gatekeeper",
+      remediation_executor: "Executor",
+      followup_evaluator: "Evaluator",
+    };
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -293,8 +320,7 @@
 
     function riskColor(risk) {
       if (risk === "CRITICAL") return "bg-[#FDF0EC] text-[#B3391E]";
-      if (risk === "HIGH") return "bg-[#FBF4E4] text-[#8F6315]";
-      if (risk === "MEDIUM") return "bg-[#FBF4E4] text-[#8F6315]";
+      if (risk === "HIGH" || risk === "MEDIUM") return "bg-[#FBF4E4] text-[#8F6315]";
       return "bg-[#EAF5F1] text-[#175E4E]";
     }
 
@@ -329,6 +355,46 @@
           fastPollTimer = null;
         }
       }
+    }
+
+    function renderAgentCard(node, events, isRunning, latestAgentName, isHub = false) {
+      const agentEvents = events.filter(e => e.agent_name === node.id);
+      const invoked = agentEvents.length > 0;
+      const isCurrent = isRunning && latestAgentName === node.id;
+      const lastEvent = agentEvents[agentEvents.length - 1];
+
+      let cardStyle = "bg-[#FAF8F4] border-[1.5px] border-[#D8D0C1] opacity-70";
+      let statusBadge = `<span class="font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-[#F3EFE7] text-[#5C554C] border border-[#D8D0C1]">Standby</span>`;
+
+      if (isCurrent) {
+        cardStyle = "bg-[#FDF0EC] border-[1.5px] border-[#24201C] shadow-[3px_3px_0px_#C4492D]";
+        statusBadge = `<span class="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-[#C4492D] text-white border border-[#24201C]">
+          <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>Active
+        </span>`;
+      } else if (invoked) {
+        cardStyle = "bg-[#EAF5F1]/70 border-[1.5px] border-[#24201C] shadow-[2px_2px_0px_#1F7A65]";
+        statusBadge = `<span class="font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-[#1F7A65] text-white border border-[#24201C]">✓ ${agentEvents.length}</span>`;
+      }
+
+      const tagHtml = isHub
+        ? `<span class="font-mono text-[9px] font-semibold uppercase px-1.5 py-0.5 bg-[#FBF4E4] text-[#8F6315] border border-[#24201C]">${node.tag}</span>`
+        : "";
+
+      return `
+        <div class="p-3.5 ${cardStyle} flex flex-col justify-between gap-2 transition-all">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-xs font-bold text-[#24201C]">${node.label}</span>
+              ${tagHtml}
+            </div>
+            ${statusBadge}
+          </div>
+          <p class="text-[11px] text-[#5C554C] leading-snug">${node.role}</p>
+          <p class="font-mono text-[11px] font-semibold ${isCurrent ? 'text-[#C4492D]' : invoked ? 'text-[#175E4E]' : 'text-[#8C8375]'} truncate" title="${escapeHtml(lastEvent ? lastEvent.title : 'Not invoked')}">
+            ${escapeHtml(lastEvent ? lastEvent.title : "Not invoked")}
+          </p>
+        </div>
+      `;
     }
 
     function renderPending() {
@@ -381,41 +447,33 @@
       document.getElementById("flow-step-count").textContent =
         `${events.length} step${events.length === 1 ? "" : "s"}`;
 
-      const activeAgents = new Set(events.map(e => e.agent_name));
       const latestAgentName = events.length ? events[events.length - 1].agent_name : null;
 
-      document.getElementById("flow-nodes").innerHTML = AGENT_PIPELINE.map((node, idx) => {
-        const invoked = activeAgents.has(node.id);
-        const isCurrent = is_running && latestAgentName === node.id;
-        const agentEvents = events.filter(e => e.agent_name === node.id);
-        const lastEvent = agentEvents[agentEvents.length - 1];
+      // Render Hub-and-Spoke Topology (Supervisor on top, 4 dynamic specialists below)
+      const supervisorHtml = renderAgentCard(SUPERVISOR_NODE, events, is_running, latestAgentName, true);
+      const specialistsHtml = SPECIALIST_NODES.map(node =>
+        renderAgentCard(node, events, is_running, latestAgentName, false)
+      ).join("");
 
-        let cardStyle = "bg-[#FAF8F4] border-[1.5px] border-[#D8D0C1] opacity-70";
-        let statusBadge = `<span class="font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-[#F3EFE7] text-[#5C554C] border border-[#D8D0C1]">Idle</span>`;
-
-        if (isCurrent) {
-          cardStyle = "bg-[#FDF0EC] border-[1.5px] border-[#24201C] shadow-[3px_3px_0px_#C4492D]";
-          statusBadge = `<span class="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-[#C4492D] text-white border border-[#24201C]">
-            <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>Active
-          </span>`;
-        } else if (invoked) {
-          cardStyle = "bg-[#EAF5F1]/60 border-[1.5px] border-[#24201C] shadow-[2px_2px_0px_#1F7A65]";
-          statusBadge = `<span class="font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-[#1F7A65] text-white border border-[#24201C]">✓ ${agentEvents.length}</span>`;
-        }
-
-        return `
-          <div class="p-3.5 ${cardStyle} flex flex-col justify-between gap-2 transition-all">
-            <div class="flex items-center justify-between gap-1">
-              <span class="font-mono text-xs font-bold text-[#24201C]">0${idx + 1}. ${node.label}</span>
-              ${statusBadge}
-            </div>
-            <p class="text-[11px] text-[#5C554C] leading-snug">${node.role}</p>
-            <p class="font-mono text-[11px] font-semibold ${isCurrent ? 'text-[#C4492D]' : invoked ? 'text-[#175E4E]' : 'text-[#8C8375]'} truncate" title="${escapeHtml(lastEvent ? lastEvent.title : 'Not invoked')}">
-              ${escapeHtml(lastEvent ? lastEvent.title : "Standby")}
-            </p>
+      document.getElementById("flow-topology").innerHTML = `
+        <div class="max-w-xl mx-auto">
+          ${supervisorHtml}
+        </div>
+        <!-- Architectural Hub-to-Spoke Connector -->
+        <div class="hidden md:flex flex-col items-center py-0.5" aria-hidden="true">
+          <div class="w-[1.5px] h-4 bg-[#24201C]/40"></div>
+          <div class="w-3/4 h-[1.5px] bg-[#24201C]/40"></div>
+          <div class="w-3/4 flex justify-between">
+            <div class="w-[1.5px] h-3.5 bg-[#24201C]/40"></div>
+            <div class="w-[1.5px] h-3.5 bg-[#24201C]/40"></div>
+            <div class="w-[1.5px] h-3.5 bg-[#24201C]/40"></div>
+            <div class="w-[1.5px] h-3.5 bg-[#24201C]/40"></div>
           </div>
-        `;
-      }).join("");
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 md:pt-0">
+          ${specialistsHtml}
+        </div>
+      `;
 
       const timelineEl = document.getElementById("flow-timeline");
       if (!events.length) {
@@ -424,7 +482,16 @@
         return;
       }
 
+      const stepLabel = {
+        final: "Decision",
+        transfer: "Delegation",
+        tool_call: "Action",
+        tool_result: "Result",
+        thought: "Note",
+      };
+
       timelineEl.innerHTML = events.map(e => {
+        const agentLabel = AGENT_DISPLAY_NAME[e.agent_name] || e.agent_name;
         const badgeStyle =
           e.step_type === "final" ? "bg-[#EAF5F1] text-[#175E4E]" :
           e.step_type === "transfer" ? "bg-[#FDF0EC] text-[#B3391E]" :
@@ -438,10 +505,14 @@
           "border-l-[#8C8375]";
 
         return `
-          <div class="p-3 bg-white border border-[#24201C] border-l-[4px] ${leftAccent}">
+          <div class="p-3 bg-white border border-[#D8D0C1] border-l-[4px] ${leftAccent}">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-              <span class="font-mono font-semibold text-[#24201C]">${escapeHtml(e.agent_name)} → ${escapeHtml(e.title)}</span>
-              <span class="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 border border-[#24201C] ${badgeStyle}">${escapeHtml(e.step_type)}</span>
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[11px] font-bold uppercase text-[#24201C]">${escapeHtml(agentLabel)}</span>
+                <span class="text-[#8C8375]">•</span>
+                <span class="text-xs font-semibold text-[#24201C]">${escapeHtml(e.title)}</span>
+              </div>
+              <span class="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 border border-[#24201C]/40 ${badgeStyle}">${escapeHtml(stepLabel[e.step_type] || e.step_type)}</span>
             </div>
             <p class="text-[#3A352F] whitespace-pre-wrap leading-relaxed">${escapeHtml(e.detail || "")}</p>
           </div>
@@ -536,6 +607,42 @@
       status.textContent = `Streaming ${scenario} (${data.incident_id})...`;
       setFastPolling(true);
       await refreshState();
+    }
+
+    async function simulateAI() {
+      const status = document.getElementById("sim-status");
+      const input = document.getElementById("ai-chaos-prompt");
+      const btn = document.getElementById("ai-chaos-btn");
+      const prompt = input.value.trim();
+
+      btn.disabled = true;
+      btn.classList.add("opacity-60", "cursor-not-allowed");
+      status.textContent = prompt
+        ? `AI Simulator crafting: "${prompt.slice(0, 50)}"...`
+        : "AI Simulator inventing a novel GCP alert...";
+
+      try {
+        const res = await fetch("/api/simulate-ai?background=true", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: prompt || null }),
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          status.textContent = `Error (${res.status}): ${errText.slice(0, 120)}`;
+          return;
+        }
+        const data = await res.json();
+        selectedIncidentId = data.incident_id || null;
+        lastTraceCount = 0;
+        input.value = "";
+        status.textContent = `AI Chaos Alert launched (${data.incident_id} • ${data.project_id}) — streaming live...`;
+        setFastPolling(true);
+        await refreshState();
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove("opacity-60", "cursor-not-allowed");
+      }
     }
 
     async function decide(incidentId, decision) {

@@ -18,7 +18,7 @@ from app.agents.tools import memory
 from app.mock_gcp import mock_gcp
 from app.observability import log, log_intent, log_outcome, traced_operation
 from app.schemas import GCPPubSubMessage
-from app.simulator_agent import PRESET_SCENARIOS, build_preset_alert
+from app.simulator_agent import PRESET_SCENARIOS, build_preset_alert, generate_ai_alert
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -31,6 +31,10 @@ active_incidents: set[str] = set()
 
 class DecisionRequest(BaseModel):
     decision: Literal["APPROVE", "REJECT", "FORCE_TIMEOUT"]
+
+
+class ChaosAlertRequest(BaseModel):
+    prompt: str | None = None
 
 
 async def _run_triage_task(incident_id: str, project_id: str, decoded_alert: dict[str, Any]) -> str:
@@ -71,7 +75,7 @@ async def _resume_incident_task(
             "policy_hitl_gatekeeper",
             "transfer",
             f"Approval granted ({approval_status})",
-            f"Handing off to Remediation Executor for: {proposed_action}",
+            f"Handing off to Executor for: {proposed_action}",
         )
         return await resume_approved_incident(
             incident_id=incident_id,
@@ -143,13 +147,13 @@ async def lifespan(_app: FastAPI):
             pass
 
 
-app = FastAPI(title="GCP FinOps Billing Alert Triage Agent", lifespan=lifespan)
+app = FastAPI(title="Armand's FinOps Triage", lifespan=lifespan)
 
 
 async def _ingest_pubsub_message(
     envelope: GCPPubSubMessage, run_in_background: bool = False
 ) -> dict[str, Any]:
-    """Shared ingestion path for both real GCP Pub/Sub pushes and simulated alerts."""
+    """Shared ingestion path for real GCP Pub/Sub pushes, presets, and AI chaos alerts."""
     with traced_operation("webhook.ingest_pubsub", {"message_id": envelope.messageId}):
         if memory.is_duplicate_message(envelope.messageId):
             log.info(f"Duplicate Pub/Sub message ignored: {envelope.messageId}")
@@ -239,6 +243,17 @@ async def simulate_alert(scenario_key: str, background: bool = False) -> dict[st
     if scenario_key not in PRESET_SCENARIOS:
         raise HTTPException(status_code=400, detail=f"Unknown scenario: {scenario_key}")
     raw_envelope = build_preset_alert(scenario_key)
+    envelope = GCPPubSubMessage.model_validate(raw_envelope)
+    return await _ingest_pubsub_message(envelope, run_in_background=background)
+
+
+@app.post("/api/simulate-ai")
+async def simulate_ai_alert(
+    req: ChaosAlertRequest | None = None, background: bool = False
+) -> dict[str, Any]:
+    """Invokes the AI Simulator Agent to generate a novel GCP Pub/Sub alert and triage it."""
+    user_prompt = req.prompt if req else None
+    raw_envelope = await generate_ai_alert(user_prompt=user_prompt)
     envelope = GCPPubSubMessage.model_validate(raw_envelope)
     return await _ingest_pubsub_message(envelope, run_in_background=background)
 

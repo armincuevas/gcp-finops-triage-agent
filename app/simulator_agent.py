@@ -2,13 +2,19 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import uuid
 from datetime import datetime, timezone
 from typing import Any
 
 from google.adk.agents import Agent
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
 
 from app.schemas import BudgetAmountType, GCPBudgetNotificationData, GCPPubSubMessage
+
+FLASH_MODEL = os.getenv("FINOPS_FLASH_MODEL", "gemini-3.8-flash")
 
 
 def emit_gcp_budget_pubsub_envelope(
@@ -62,7 +68,7 @@ def emit_gcp_budget_pubsub_envelope(
             "billingAccountId": billing_account_id,
             "budgetId": budget_id or f"budget-{project_id}",
             "schemaVersion": "1.0",
-            "projectId": project_id,  # Synthetic routing helper
+            "projectId": project_id,
         },
         data=encoded_data,
     )
@@ -122,25 +128,56 @@ def build_preset_alert(scenario_key: str) -> dict[str, Any]:
 
 alert_simulator_agent = Agent(
     name="gcp_alert_simulator_agent",
-    model="gemini-3.8-flash",
+    model=FLASH_MODEL,
     description="Generates authentic, synthetic GCP Cloud Billing Budget Pub/Sub alert envelopes for FinOps testing.",
     instruction=(
-        "You are a GCP Cloud Billing Alert Simulator. When asked to simulate a billing alert "
-        "(such as a runaway dev GPU, staging API spike, prod surge, or routine status ping), "
-        "always call `emit_gcp_budget_pubsub_envelope` with realistic synthetic values. "
-        "Only target these synthetic projects: synthetic-dev-sandbox, synthetic-staging-ai, "
-        "synthetic-prod-checkout, synthetic-prod-etl. Never invent real GCP credentials or real billing IDs. "
-        "Return the exact JSON envelope produced by the tool."
+        "You are a GCP Cloud Billing Alert Chaos Simulator. "
+        "Whenever invoked, invent a creative, realistic synthetic billing alert scenario "
+        "(vary the spend amounts, budget ceilings, forecast-only vs actual thresholds, or occasional noise pings) "
+        "and ALWAYS call `emit_gcp_budget_pubsub_envelope` exactly once. "
+        "Only target one of these synthetic projects: synthetic-dev-sandbox, synthetic-staging-ai, "
+        "synthetic-prod-checkout, synthetic-prod-etl. Never invent real GCP credentials or real billing IDs."
     ),
     tools=[emit_gcp_budget_pubsub_envelope],
 )
 
+_sim_session_service = InMemorySessionService()
+_sim_runner = Runner(
+    agent=alert_simulator_agent,
+    app_name="gcp_finops_simulator",
+    session_service=_sim_session_service,
+)
 
-if __name__ == "__main__":
-    # Quick local smoke test: python -m app.simulator_agent
-    sample = build_preset_alert("dev_idle_gpus")
-    envelope = GCPPubSubMessage.model_validate(sample)
-    print("=== Raw GCP Pub/Sub Envelope ===")
-    print(json.dumps(sample, indent=2))
-    print("\n=== Decoded Budget Payload ===")
-    print(envelope.decode_budget_data().model_dump_json(indent=2))
+
+async def generate_ai_alert(user_prompt: str | None = None) -> dict[str, Any]:
+    """Runs the AI Simulator Agent to synthesize a novel GCP Pub/Sub budget envelope."""
+    session_id = f"sim-{uuid.uuid4().hex[:10]}"
+    await _sim_session_service.create_session(
+        app_name="gcp_finops_simulator", user_id="simulator_ui", session_id=session_id
+    )
+
+    prompt_text = (
+        f"Generate a synthetic GCP billing alert matching this request: {user_prompt}"
+        if user_prompt and user_prompt.strip()
+        else (
+            "Invent a novel, realistic synthetic GCP billing alert scenario "
+            "(pick any of the 4 synthetic projects and vary cost, budget, and thresholds)."
+        )
+    )
+    content = types.Content(role="user", parts=[types.Part.from_text(text=prompt_text)])
+
+    generated_envelope: dict[str, Any] | None = None
+    async for event in _sim_runner.run_async(
+        user_id="simulator_ui", session_id=session_id, new_message=content
+    ):
+        if event.content and event.content.parts:
+            for part in event.content.parts:
+                resp = getattr(part, "function_response", None)
+                if resp and resp.name == "emit_gcp_budget_pubsub_envelope" and isinstance(resp.response, dict):
+                    generated_envelope = resp.response
+
+    if not generated_envelope:
+        # Safe fallback if the model ever skips tool invocation
+        generated_envelope = build_preset_alert("staging_llm_loop")
+
+    return generated_envelope
