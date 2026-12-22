@@ -17,7 +17,7 @@
       </div>
       <div class="flex items-center gap-3">
         <span id="status-pill" class="text-xs px-3 py-1 rounded-full bg-emerald-900/60 text-emerald-300 border border-emerald-700">Live Sync</span>
-        <button onclick="resetEnv()" class="text-xs px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700">
+        <button onclick="resetEnv()" class="text-xs px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
           Reset Mock GCP
         </button>
       </div>
@@ -25,7 +25,7 @@
 
     <!-- Alert Simulator Bar -->
     <section class="bg-slate-900 border border-slate-800 rounded-xl p-5">
-      <div class="flex items-center justify-between mb-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
         <h2 class="text-sm font-semibold uppercase tracking-wider text-sky-400">Simulate GCP Pub/Sub Budget Alert</h2>
         <span id="sim-status" class="text-xs text-slate-400"></span>
       </div>
@@ -35,6 +35,39 @@
           ▶ {{ s }}
         </button>
         {% endfor %}
+      </div>
+    </section>
+
+    <!-- Dynamic Agent Flow Diagram -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-indigo-400">
+            Live Agent Execution Flow
+          </h2>
+          <p id="flow-subtitle" class="text-xs text-slate-400">
+            Click any incident below (or run a simulation) to inspect agent logic.
+          </p>
+        </div>
+        <span id="flow-incident-badge" class="text-xs font-mono px-2.5 py-1 rounded bg-slate-800 text-slate-300">
+          No incident selected
+        </span>
+      </div>
+
+      <!-- 5-Node Dynamic Pipeline -->
+      <div id="flow-nodes" class="grid grid-cols-1 md:grid-cols-5 gap-3"></div>
+
+      <!-- Human-Readable Step-by-Step Logic Feed -->
+      <div class="bg-slate-950 border border-slate-800 rounded-lg p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Human-Readable Agent Logic &amp; Output
+          </h3>
+          <span id="flow-step-count" class="text-[11px] text-slate-500"></span>
+        </div>
+        <div id="flow-timeline" class="space-y-2.5 text-xs text-slate-300 max-h-80 overflow-y-auto pr-1">
+          <p class="text-slate-500">Waiting for an alert simulation...</p>
+        </div>
       </div>
     </section>
 
@@ -49,7 +82,10 @@
     <!-- Main Grid: Incident History + Learned Rules -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <section class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5 overflow-x-auto">
-        <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 mb-3">Recent Billing Incidents & Evaluations</h2>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Recent Billing Incidents &amp; Evaluations</h2>
+          <span class="text-[11px] text-slate-500">Click a row to inspect its flow</span>
+        </div>
         <table class="w-full text-left text-xs">
           <thead class="text-slate-400 border-b border-slate-800">
             <tr>
@@ -75,9 +111,26 @@
 
   <script>
     let latestIncidents = [];
+    let selectedIncidentId = null;
+
+    const AGENT_PIPELINE = [
+      { id: "finops_supervisor", label: "FinOps Supervisor", role: "Routes alerts & filters noise" },
+      { id: "root_cause_investigator", label: "Investigator", role: "Checks spend & memory rules" },
+      { id: "policy_hitl_gatekeeper", label: "HITL Gatekeeper", role: "Scores outage risk & deadlines" },
+      { id: "remediation_executor", label: "Executor", role: "Stops VMs / throttles quotas" },
+      { id: "followup_evaluator", label: "Evaluator", role: "Scores Impact, $ Saved & learns" },
+    ];
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
 
     function badge(text, color) {
-      return `<span class="px-2 py-0.5 rounded font-medium ${color}">${text}</span>`;
+      return `<span class="px-2 py-0.5 rounded font-medium ${color}">${escapeHtml(text)}</span>`;
     }
 
     function riskColor(risk) {
@@ -106,77 +159,173 @@
       }
       el.innerHTML = pending.map(i => `
         <div class="p-4 rounded-lg bg-slate-950 border border-amber-500/40 flex flex-wrap items-center justify-between gap-4">
-          <div class="space-y-1">
+          <div class="space-y-1 cursor-pointer" onclick="selectIncident('${escapeHtml(i.incident_id)}')">
             <div class="flex items-center gap-2">
-              <span class="font-mono text-amber-300 font-semibold">${i.incident_id}</span>
+              <span class="font-mono text-amber-300 font-semibold">${escapeHtml(i.incident_id)}</span>
               ${badge(i.outage_risk, riskColor(i.outage_risk))}
-              <span class="text-slate-300 font-medium">${i.project_id}</span>
+              <span class="text-slate-300 font-medium">${escapeHtml(i.project_id)}</span>
             </div>
-            <p class="text-slate-300"><strong>Root Cause:</strong> ${i.root_cause || "Investigated"}</p>
-            <p class="text-slate-200"><strong>Proposed Action:</strong> ${i.proposed_action || "Pending"}</p>
+            <p class="text-slate-300"><strong>Root Cause:</strong> ${escapeHtml(i.root_cause || "Investigated")}</p>
+            <p class="text-slate-200"><strong>Proposed Action:</strong> ${escapeHtml(i.proposed_action || "Pending")}</p>
             <p class="text-xs text-amber-300 font-mono">⏱ Auto-approves in: ${formatCountdown(i.approval_deadline_utc)}</p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="decide('${i.incident_id}', 'APPROVE')" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium">Approve</button>
-            <button onclick="decide('${i.incident_id}', 'REJECT')" class="px-3 py-1.5 rounded bg-rose-700 hover:bg-rose-600 text-white font-medium">Reject</button>
-            <button onclick="decide('${i.incident_id}', 'FORCE_TIMEOUT')" class="px-3 py-1.5 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40 text-xs">Fast-Forward Timeout</button>
+            <button onclick="decide('${escapeHtml(i.incident_id)}', 'APPROVE')" class="px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium">Approve</button>
+            <button onclick="decide('${escapeHtml(i.incident_id)}', 'REJECT')" class="px-3 py-1.5 rounded bg-rose-700 hover:bg-rose-600 text-white font-medium">Reject</button>
+            <button onclick="decide('${escapeHtml(i.incident_id)}', 'FORCE_TIMEOUT')" class="px-3 py-1.5 rounded bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-500/40 text-xs">Fast-Forward Timeout</button>
           </div>
         </div>
       `).join("");
     }
 
+    async function selectIncident(incidentId) {
+      selectedIncidentId = incidentId;
+      renderIncidentsTable();
+
+      const res = await fetch(`/api/incidents/${incidentId}/trace`);
+      if (!res.ok) return;
+      const { incident, events } = await res.json();
+
+      document.getElementById("flow-incident-badge").textContent =
+        `${incident.incident_id} • ${incident.project_id}`;
+      document.getElementById("flow-subtitle").textContent =
+        `Status: ${incident.approval_status} | Risk: ${incident.outage_risk || "NONE"} | Spend: $${Number(incident.cost_amount).toFixed(0)} / $${Number(incident.budget_amount).toFixed(0)}`;
+      document.getElementById("flow-step-count").textContent =
+        `${events.length} trace step${events.length === 1 ? "" : "s"}`;
+
+      const activeAgents = new Set(events.map(e => e.agent_name));
+
+      document.getElementById("flow-nodes").innerHTML = AGENT_PIPELINE.map((node, idx) => {
+        const invoked = activeAgents.has(node.id);
+        const agentEvents = events.filter(e => e.agent_name === node.id);
+        const lastEvent = agentEvents[agentEvents.length - 1];
+        const border = invoked
+          ? "border-indigo-500 bg-indigo-950/40 shadow-sm shadow-indigo-500/20"
+          : "border-slate-800 bg-slate-950/60 opacity-45";
+        const statusBadge = invoked
+          ? `<span class="text-[10px] px-2 py-0.5 rounded bg-indigo-600/30 text-indigo-200">Invoked (${agentEvents.length})</span>`
+          : `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Idle</span>`;
+
+        return `
+          <div class="p-3 rounded-lg border ${border} flex flex-col justify-between gap-2 transition">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-semibold text-white">${idx + 1}. ${node.label}</span>
+              ${statusBadge}
+            </div>
+            <p class="text-[11px] text-slate-400">${node.role}</p>
+            <p class="text-[11px] text-indigo-300 truncate" title="${escapeHtml(lastEvent ? lastEvent.title : 'Not invoked')}">
+              ${escapeHtml(lastEvent ? lastEvent.title : "Not invoked")}
+            </p>
+          </div>
+        `;
+      }).join("");
+
+      const timelineEl = document.getElementById("flow-timeline");
+      if (!events.length) {
+        timelineEl.innerHTML = `<p class="text-slate-500">No trace steps recorded for this incident (pre-upgrade or duplicate ping).</p>`;
+        return;
+      }
+
+      timelineEl.innerHTML = events.map(e => {
+        const typeStyle =
+          e.step_type === "final" ? "text-emerald-300 border-emerald-500/30" :
+          e.step_type === "transfer" ? "text-sky-300 border-sky-500/30" :
+          e.step_type === "tool_call" ? "text-amber-300 border-amber-500/30" :
+          "text-slate-300 border-slate-800";
+
+        return `
+          <div class="p-3 rounded bg-slate-900 border ${typeStyle}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="font-mono font-semibold">${escapeHtml(e.agent_name)} → ${escapeHtml(e.title)}</span>
+              <span class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${escapeHtml(e.step_type)}</span>
+            </div>
+            <p class="text-slate-300 whitespace-pre-wrap leading-relaxed">${escapeHtml(e.detail || "")}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderIncidentsTable() {
+      document.getElementById("incidents-body").innerHTML = latestIncidents.map(i => {
+        const isSelected = i.incident_id === selectedIncidentId;
+        const rowClass = isSelected
+          ? "bg-indigo-950/50 cursor-pointer"
+          : "hover:bg-slate-800/40 cursor-pointer";
+        return `
+          <tr onclick="selectIncident('${escapeHtml(i.incident_id)}')" class="${rowClass}">
+            <td class="py-2.5 pr-3">
+              <div class="font-mono text-sky-300">${escapeHtml(i.incident_id)}</div>
+              <div class="text-slate-400">${escapeHtml(i.project_id)}</div>
+            </td>
+            <td class="py-2.5 pr-3 font-mono">$${Number(i.cost_amount).toFixed(0)} / $${Number(i.budget_amount).toFixed(0)}</td>
+            <td class="py-2.5 pr-3">${badge(i.outage_risk || "NONE", riskColor(i.outage_risk))}</td>
+            <td class="py-2.5 pr-3 font-mono text-slate-200">${escapeHtml(i.approval_status)}</td>
+            <td class="py-2.5 pr-3 font-semibold ${i.impact_score >= 90 ? 'text-emerald-400' : i.impact_score != null ? 'text-rose-400' : 'text-slate-500'}">
+              ${i.impact_score != null ? i.impact_score + "/100" : "—"}
+            </td>
+            <td class="py-2.5 font-mono text-emerald-300">${i.usd_saved != null ? "$" + Number(i.usd_saved).toFixed(2) : "—"}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
     async function refreshState() {
       const res = await fetch("/api/state");
+      if (!res.ok) return;
       const data = await res.json();
       latestIncidents = data.incidents || [];
-      renderPending();
 
-      document.getElementById("incidents-body").innerHTML = latestIncidents.map(i => `
-        <tr class="hover:bg-slate-800/40">
-          <td class="py-2.5 pr-3">
-            <div class="font-mono text-sky-300">${i.incident_id}</div>
-            <div class="text-slate-400">${i.project_id}</div>
-          </td>
-          <td class="py-2.5 pr-3 font-mono">$${Number(i.cost_amount).toFixed(0)} / $${Number(i.budget_amount).toFixed(0)}</td>
-          <td class="py-2.5 pr-3">${badge(i.outage_risk || "NONE", riskColor(i.outage_risk))}</td>
-          <td class="py-2.5 pr-3 font-mono text-slate-200">${i.approval_status}</td>
-          <td class="py-2.5 pr-3 font-semibold ${i.impact_score >= 90 ? 'text-emerald-400' : i.impact_score != null ? 'text-rose-400' : 'text-slate-500'}">
-            ${i.impact_score != null ? i.impact_score + "/100" : "—"}
-          </td>
-          <td class="py-2.5 font-mono text-emerald-300">${i.usd_saved != null ? "$" + Number(i.usd_saved).toFixed(2) : "—"}</td>
-        </tr>
-      `).join("");
+      renderPending();
+      renderIncidentsTable();
 
       const rules = data.learned_rules || [];
       document.getElementById("rules-container").innerHTML = rules.length
         ? rules.map(r => `
             <div class="p-3 rounded-lg bg-slate-950 border border-purple-500/30">
-              <div class="text-[11px] font-mono text-purple-300 mb-1">[${r.scope_key}] • ${r.source_incident_id}</div>
-              <div class="text-slate-200">${r.rule_text}</div>
+              <div class="text-[11px] font-mono text-purple-300 mb-1">[${escapeHtml(r.scope_key)}] • ${escapeHtml(r.source_incident_id)}</div>
+              <div class="text-slate-200">${escapeHtml(r.rule_text)}</div>
             </div>
           `).join("")
         : `<p class="text-slate-500">Rules will appear here as the Follow-Up Evaluator learns from actions.</p>`;
+
+      if (!selectedIncidentId && latestIncidents.length) {
+        selectedIncidentId = latestIncidents[0].incident_id;
+      }
+      if (selectedIncidentId) {
+        await selectIncident(selectedIncidentId);
+      }
     }
 
-async function simulate(scenario) {
-  const status = document.getElementById("sim-status");
-  status.textContent = `Simulating ${scenario}... (Supervisor triaging)`;
-  const res = await fetch(`/api/simulate/${scenario}`, { method: "POST" });
-  if (!res.ok) {
-    const errText = await res.text();
-    status.textContent = `Error (${res.status}): ${errText.slice(0, 120)}`;
-    return;
-  }
-  status.textContent = `Completed: ${scenario}`;
-  await refreshState();
-}
+    async function simulate(scenario) {
+      const status = document.getElementById("sim-status");
+      status.textContent = `Simulating ${scenario}... (Supervisor triaging)`;
+      const res = await fetch(`/api/simulate/${scenario}`, { method: "POST" });
+      if (!res.ok) {
+        const errText = await res.text();
+        status.textContent = `Error (${res.status}): ${errText.slice(0, 120)}`;
+        return;
+      }
+      const data = await res.json();
+      status.textContent = `Completed: ${scenario} (${data.incident_id || data.status})`;
+      selectedIncidentId = data.incident_id || null;
+      await refreshState();
+    }
 
     async function decide(incidentId, decision) {
-      await fetch(`/api/incidents/${incidentId}/decision`, {
+      const status = document.getElementById("sim-status");
+      status.textContent = `Processing ${decision} for ${incidentId}...`;
+      const res = await fetch(`/api/incidents/${incidentId}/decision`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision }),
       });
+      if (!res.ok) {
+        const errText = await res.text();
+        status.textContent = `Error (${res.status}): ${errText.slice(0, 120)}`;
+        return;
+      }
+      status.textContent = `${incidentId}: ${decision} processed.`;
+      selectedIncidentId = incidentId;
       await refreshState();
     }
 

@@ -8,6 +8,33 @@ from typing import Any
 
 class SharedFinOpsMemory:
     """Persistent SQLite memory shared across all FinOps agents and the UI."""
+    def add_trace_event(
+        self,
+        incident_id: str,
+        agent_name: str,
+        step_type: str,
+        title: str,
+        detail: str = "",
+    ) -> None:
+        """Records a human-readable agent step for the live UI flow diagram."""
+        now = datetime.now(timezone.utc).isoformat()
+        with self._conn() as conn:
+            conn.execute(
+                """
+                INSERT INTO trace_events (incident_id, agent_name, step_type, title, detail, created_at_utc)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (incident_id, agent_name, step_type, title, detail, now),
+            )
+
+    def get_trace_events(self, incident_id: str) -> list[dict[str, Any]]:
+        """Returns ordered trace steps for a specific incident."""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM trace_events WHERE incident_id = ? ORDER BY event_id ASC",
+                (incident_id,),
+            ).fetchall()
+            return [dict(r) for r in rows]
 
     def __init__(self, db_path: str = "finops_memory.db") -> None:
         self.db_path = Path(db_path)
@@ -43,6 +70,15 @@ class SharedFinOpsMemory:
                     execution_result TEXT,
                     impact_score INTEGER,
                     usd_saved REAL,
+                    created_at_utc TEXT
+                );
+                CREATE TABLE IF NOT EXISTS trace_events (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    incident_id TEXT NOT NULL,
+                    agent_name TEXT NOT NULL,
+                    step_type TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    detail TEXT,
                     created_at_utc TEXT
                 );
 

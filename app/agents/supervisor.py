@@ -17,6 +17,7 @@ from app.agents.tools import (
     stop_compute_instances,
 )
 from app.observability import traced_operation
+from app.agents.tools import memory
 
 investigator_agent = Agent(
     name="root_cause_investigator",
@@ -106,11 +107,55 @@ async def _run_supervisor_prompt(session_id: str, prompt: str) -> str:
 
     content = types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
     final_text = ""
+
     async for event in _runner.run_async(
         user_id="finops_system", session_id=session_id, new_message=content
     ):
-        if event.is_final_response() and event.content and event.content.parts:
-            final_text = "".join(p.text for p in event.content.parts if p.text)
+        agent_name = getattr(event, "author", None) or "finops_supervisor"
+
+        if event.content and event.content.parts:
+            for part in event.content.parts:
+                if getattr(part, "function_call", None):
+                    fn = part.function_call
+                    if fn.name == "transfer_to_agent":
+                        target = (fn.args or {}).get("agent_name", "sub-agent")
+                        memory.add_trace_event(
+                            session_id,
+                            agent_name,
+                            "transfer",
+                            f"Delegated to {target}",
+                            f"Handed control from {agent_name} to {target}.",
+                        )
+                    else:
+                        memory.add_trace_event(
+                            session_id,
+                            agent_name,
+                            "tool_call",
+                            f"Called tool: {fn.name}",
+                            str(fn.args or {}),
+                        )
+                elif getattr(part, "function_response", None):
+                    resp = part.function_response
+                    memory.add_trace_event(
+                        session_id,
+                        agent_name,
+                        "tool_result",
+                        f"Tool finished: {resp.name}",
+                        str(resp.response or "")[:400],
+                    )
+                elif getattr(part, "text", None) and part.text.strip():
+                    text = part.text.strip()
+                    step_type = "final" if event.is_final_response() else "thought"
+                    memory.add_trace_event(
+                        session_id,
+                        agent_name,
+                        step_type,
+                        "Decision & Summary" if step_type == "final" else "Reasoning",
+                        text,
+                    )
+                    if event.is_final_response():
+                        final_text = text
+
     return final_text
 
 

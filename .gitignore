@@ -1,42 +1,39 @@
-# Python virtual environments & bytecode
+# Python & virtual environments
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+*$py.class
 *.egg-info/
+dist/
+build/
+.pytest_cache/
 
-# Local databases
+# Local SQLite shared memory & eval databases
 *.db
-*.db-journal
-*.db-shm
-*.db-wal
 *.sqlite
 *.sqlite3
 
-# Environment variables & local secrets
+# Secrets & environment variables (NEVER commit)
 .env
-.env.local
 .env.*
-!.env.example
+*.pem
+*.key
+*credentials*.json
+*service-account*.json
 
-# Terraform (covers infra/ and any nested modules)
+# Terraform local state, provider cache & variable overrides
 infra/.terraform/
-**/.terraform/
-infra/*.tfvars
-*.tfvars
-*.tfvars.json
-!*.tfvars.example
 *.tfstate
 *.tfstate.*
+*.tfvars
+!*.tfvars.example
 crash.log
-crash.*.log
 override.tf
 override.tf.json
-*_override.tf
-*_override.tf.json
-.terraformrc
-terraform.rc
 
-# OS & editor artifacts
+# IDE & OS artifacts
+.vscode/
+.idea/
 .DS_Store
-
+Thumbs.db

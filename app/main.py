@@ -143,6 +143,16 @@ async def get_state() -> dict[str, Any]:
         "scenarios": list(PRESET_SCENARIOS.keys()),
     }
 
+@app.get("/api/incidents/{incident_id}/trace")
+async def get_incident_trace(incident_id: str) -> dict[str, Any]:
+    incident = memory.get_incident(incident_id)
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return {
+        "incident": incident,
+        "events": memory.get_trace_events(incident_id),
+    }
+
 
 @app.post("/pubsub/push")
 async def pubsub_push(request: Request) -> dict[str, Any]:
